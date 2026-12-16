@@ -108,7 +108,7 @@ export type LanguageMode = 'id' | 'en' | 'both';
 
 export type CritterCategory = 'animal' | 'dino';
 
-export type TreatType = 'apple' | 'grass' | 'fish' | 'carrot' | 'fern' | 'berry';
+export type TreatType = 'apple' | 'grass' | 'fish' | 'carrot' | 'fern' | 'berry' | 'banana';
 
 export type CritterId =
   | 'cat'
@@ -119,6 +119,14 @@ export type CritterId =
   | 'rabbit'
   | 'panda'
   | 'dog'
+  | 'giraffe'
+  | 'monkey'
+  | 'sheep'
+  | 'penguin'
+  | 'frog'
+  | 'chicken'
+  | 'zebra'
+  | 'turtle'
   | 'trex'
   | 'triceratops'
   | 'brachiosaurus'

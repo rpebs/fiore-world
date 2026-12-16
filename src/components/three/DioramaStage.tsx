@@ -1084,6 +1084,19 @@ function TreatMesh({ treatType }: { treatType: TreatType }) {
           </mesh>
         </group>
       );
+    case 'banana':
+      return (
+        <group rotation={[0, 0, 0.45]}>
+          <mesh>
+            <torusGeometry args={[0.14, 0.048, 10, 18, Math.PI * 0.72]} />
+            <meshStandardMaterial color="#FFD93D" roughness={0.4} />
+          </mesh>
+          <mesh position={[0.14, 0, 0]}>
+            <sphereGeometry args={[0.032, 8, 8]} />
+            <meshStandardMaterial color="#5C3D24" roughness={0.7} />
+          </mesh>
+        </group>
+      );
   }
 }
 

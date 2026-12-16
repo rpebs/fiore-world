@@ -1001,6 +1001,644 @@ function AnkylosaurusMesh({ sleepy }: { sleepy: boolean }) {
   );
 }
 
+function GiraffeMesh({ sleepy, tex }: { sleepy: boolean; tex: THREE.CanvasTexture }) {
+  const neckSpots = [0.76, 0.88, 1.0, 1.12, 1.24];
+
+  return (
+    <group>
+      {/* Spotted Torso */}
+      <mesh castShadow position={[0, 0.56, 0]} scale={[0.88, 0.82, 1.24]}>
+        <sphereGeometry args={[0.3, 22, 18]} />
+        <meshStandardMaterial map={tex} roughness={0.56} />
+      </mesh>
+      {/* 4 Slender Legs + Dark Hooves */}
+      {[
+        [-0.14, 0.25, 0.19],
+        [0.14, 0.25, 0.19],
+        [-0.14, 0.25, -0.19],
+        [0.14, 0.25, -0.19],
+      ].map(([lx, ly, lz], i) => (
+        <group key={i}>
+          <mesh castShadow position={[lx, ly, lz]}>
+            <cylinderGeometry args={[0.048, 0.042, 0.44, 12]} />
+            <meshStandardMaterial map={tex} roughness={0.58} />
+          </mesh>
+          <mesh castShadow position={[lx, 0.04, lz]}>
+            <cylinderGeometry args={[0.045, 0.052, 0.08, 12]} />
+            <meshStandardMaterial color="#4E2F1B" roughness={0.5} />
+          </mesh>
+        </group>
+      ))}
+      {/* Tail + Dark Brown Tuft */}
+      <mesh castShadow position={[0, 0.46, -0.37]} rotation={[0.45, 0, 0]}>
+        <capsuleGeometry args={[0.025, 0.24, 6, 10]} />
+        <meshStandardMaterial color="#F7C948" roughness={0.58} />
+      </mesh>
+      <mesh castShadow position={[0, 0.31, -0.45]}>
+        <sphereGeometry args={[0.055, 10, 10]} />
+        <meshStandardMaterial color="#6B3A1E" roughness={0.65} />
+      </mesh>
+      {/* Tall Spotted Neck */}
+      <mesh castShadow position={[0, 0.98, 0.2]} rotation={[0.16, 0, 0]}>
+        <cylinderGeometry args={[0.082, 0.125, 0.64, 16]} />
+        <meshStandardMaterial map={tex} roughness={0.56} />
+      </mesh>
+      {/* Crest Mane along back of neck */}
+      {neckSpots.map((ny, i) => (
+        <mesh key={i} castShadow position={[0, ny, 0.07 + i * 0.018]}>
+          <sphereGeometry args={[0.044, 10, 10]} />
+          <meshStandardMaterial color="#7B421D" roughness={0.65} />
+        </mesh>
+      ))}
+      {/* Head + Cream Snout + Ossicones */}
+      <group position={[0, 1.35, 0.29]}>
+        <mesh castShadow scale={[0.98, 0.95, 1.12]}>
+          <sphereGeometry args={[0.21, 20, 18]} />
+          <meshStandardMaterial map={tex} roughness={0.55} />
+        </mesh>
+        {/* Elongated Cream Snout */}
+        <mesh castShadow position={[0, -0.05, 0.21]} scale={[1.02, 0.82, 1.15]}>
+          <sphereGeometry args={[0.13, 16, 14]} />
+          <meshStandardMaterial color="#FCE8BD" roughness={0.58} />
+        </mesh>
+        {/* Nostrils */}
+        {([-0.045, 0.045] as const).map((nx, i) => (
+          <mesh key={i} position={[nx, -0.02, 0.345]}>
+            <sphereGeometry args={[0.022, 8, 8]} />
+            <meshStandardMaterial color="#6B3A1E" roughness={0.45} />
+          </mesh>
+        ))}
+        {/* Sideways Pointed Ears */}
+        {([-0.22, 0.22] as const).map((ex, i) => (
+          <mesh key={i} castShadow position={[ex, 0.05, -0.04]} rotation={[0, 0, ex < 0 ? 0.95 : -0.95]}>
+            <capsuleGeometry args={[0.042, 0.11, 8, 10]} />
+            <meshStandardMaterial color="#F7C948" roughness={0.55} />
+          </mesh>
+        ))}
+        {/* Twin Giraffe Ossicones with Fuzzy Knobs */}
+        {([-0.08, 0.08] as const).map((ox, i) => (
+          <group key={i} position={[ox, 0.22, -0.02]}>
+            <mesh castShadow>
+              <cylinderGeometry args={[0.024, 0.028, 0.16, 10]} />
+              <meshStandardMaterial color="#F7C948" roughness={0.55} />
+            </mesh>
+            <mesh castShadow position={[0, 0.095, 0]}>
+              <sphereGeometry args={[0.048, 12, 12]} />
+              <meshStandardMaterial color="#6B3A1E" roughness={0.62} />
+            </mesh>
+          </group>
+        ))}
+        <CartoonEyes xOffset={0.115} y={0.05} z={0.175} sleepy={sleepy} eyeSize={0.048} />
+      </group>
+    </group>
+  );
+}
+
+function MonkeyMesh({ sleepy }: { sleepy: boolean }) {
+  const tailRef = useRef<THREE.Group>(null);
+
+  useFrame((state) => {
+    if (tailRef.current) {
+      tailRef.current.rotation.z = -0.18 + Math.sin(state.clock.elapsedTime * 3.4) * 0.14;
+    }
+  });
+
+  return (
+    <group>
+      {/* Chubby Warm Brown Body */}
+      <mesh castShadow position={[0, 0.42, 0]} scale={[0.94, 1.04, 0.94]}>
+        <sphereGeometry args={[0.32, 22, 18]} />
+        <meshStandardMaterial color="#A86838" roughness={0.56} />
+      </mesh>
+      {/* Soft Tan Oval Belly */}
+      <mesh position={[0, 0.4, 0.19]} scale={[0.82, 0.95, 0.52]}>
+        <sphereGeometry args={[0.24, 18, 14]} />
+        <meshStandardMaterial color="#F6D4B2" roughness={0.62} />
+      </mesh>
+      {/* Feet + Playful Arms */}
+      {([-0.16, 0.16] as const).map((fx, i) => (
+        <mesh key={i} castShadow position={[fx, 0.08, 0.15]} scale={[0.92, 0.65, 1.35]}>
+          <sphereGeometry args={[0.11, 14, 12]} />
+          <meshStandardMaterial color="#F6D4B2" roughness={0.58} />
+        </mesh>
+      ))}
+      {([-0.31, 0.31] as const).map((ax, i) => (
+        <group key={i} position={[ax, 0.46, 0.1]} rotation={[0.45, 0, ax < 0 ? 0.42 : -0.42]}>
+          <mesh castShadow>
+            <capsuleGeometry args={[0.078, 0.22, 8, 12]} />
+            <meshStandardMaterial color="#A86838" roughness={0.56} />
+          </mesh>
+          <mesh castShadow position={[0, -0.14, 0.02]}>
+            <sphereGeometry args={[0.082, 12, 12]} />
+            <meshStandardMaterial color="#F6D4B2" roughness={0.58} />
+          </mesh>
+        </group>
+      ))}
+      {/* Curled Animated Monkey Tail */}
+      <group ref={tailRef} position={[0.18, 0.34, -0.24]}>
+        <mesh castShadow position={[0.08, 0.18, -0.06]} rotation={[-0.3, 0, -0.45]}>
+          <capsuleGeometry args={[0.036, 0.32, 8, 10]} />
+          <meshStandardMaterial color="#A86838" roughness={0.58} />
+        </mesh>
+        <mesh castShadow position={[0.25, 0.38, -0.12]} rotation={[0, 0.25, -0.35]}>
+          <torusGeometry args={[0.11, 0.035, 10, 18, Math.PI * 1.45]} />
+          <meshStandardMaterial color="#A86838" roughness={0.58} />
+        </mesh>
+      </group>
+      {/* Round Head + Big Ears + Heart-Shaped Tan Mask */}
+      <group position={[0, 0.88, 0.08]}>
+        <mesh castShadow scale={[1.04, 0.96, 0.98]}>
+          <sphereGeometry args={[0.31, 22, 18]} />
+          <meshStandardMaterial color="#A86838" roughness={0.56} />
+        </mesh>
+        {/* Top Head Hair Tuft */}
+        <mesh castShadow position={[0, 0.31, 0.02]} rotation={[0.2, 0, 0]}>
+          <coneGeometry args={[0.065, 0.14, 10]} />
+          <meshStandardMaterial color="#7A4620" roughness={0.62} />
+        </mesh>
+        {/* Big Prominent Side Ears with Tan Inner Disks */}
+        {([-0.33, 0.33] as const).map((ex, i) => (
+          <group key={i} position={[ex, 0.04, -0.02]}>
+            <mesh castShadow scale={[1, 1, 0.48]}>
+              <sphereGeometry args={[0.135, 16, 14]} />
+              <meshStandardMaterial color="#A86838" roughness={0.56} />
+            </mesh>
+            <mesh position={[0, 0, 0.038]} scale={[0.72, 0.72, 0.4]}>
+              <sphereGeometry args={[0.12, 14, 12]} />
+              <meshStandardMaterial color="#F6D4B2" roughness={0.62} />
+            </mesh>
+          </group>
+        ))}
+        {/* Upper Tan Face Arches */}
+        {([-0.1, 0.1] as const).map((px, i) => (
+          <mesh key={i} position={[px, 0.065, 0.25]} scale={[1.05, 1.15, 0.38]}>
+            <sphereGeometry args={[0.115, 14, 12]} />
+            <meshStandardMaterial color="#F6D4B2" roughness={0.6} />
+          </mesh>
+        ))}
+        {/* Wide Protruding Tan Muzzle */}
+        <mesh castShadow position={[0, -0.08, 0.24]} scale={[1.28, 0.88, 0.74]}>
+          <sphereGeometry args={[0.18, 18, 14]} />
+          <meshStandardMaterial color="#F6D4B2" roughness={0.6} />
+        </mesh>
+        {/* Nostrils */}
+        {([-0.036, 0.036] as const).map((nx, i) => (
+          <mesh key={i} position={[nx, -0.02, 0.37]}>
+            <sphereGeometry args={[0.018, 8, 8]} />
+            <meshStandardMaterial color="#5C361C" roughness={0.45} />
+          </mesh>
+        ))}
+        {/* Happy Smile Line */}
+        <mesh position={[0, -0.09, 0.35]} rotation={[0.15, 0, Math.PI * 1.15]}>
+          <torusGeometry args={[0.08, 0.012, 8, 14, Math.PI * 0.7]} />
+          <meshStandardMaterial color="#6D3D1E" roughness={0.5} />
+        </mesh>
+        <CartoonEyes xOffset={0.11} y={0.07} z={0.29} sleepy={sleepy} eyeSize={0.048} />
+      </group>
+    </group>
+  );
+}
+
+function SheepMesh({ sleepy }: { sleepy: boolean }) {
+  const woolPuffs: [number, number, number, number][] = [
+    [0, 0.56, 0.24, 0.23],
+    [-0.25, 0.5, 0.16, 0.22],
+    [0.25, 0.5, 0.16, 0.22],
+    [-0.27, 0.46, -0.14, 0.23],
+    [0.27, 0.46, -0.14, 0.23],
+    [0, 0.66, -0.05, 0.24],
+    [0, 0.5, -0.28, 0.24],
+    [-0.18, 0.62, 0.02, 0.22],
+    [0.18, 0.62, 0.02, 0.22],
+    [0, 0.36, 0.05, 0.24],
+  ];
+
+  return (
+    <group>
+      {/* 4 Dark Warm-Brown Legs + Hooves */}
+      {[
+        [-0.16, 0.14, 0.19],
+        [0.16, 0.14, 0.19],
+        [-0.16, 0.14, -0.19],
+        [0.16, 0.14, -0.19],
+      ].map(([lx, ly, lz], i) => (
+        <group key={i}>
+          <mesh castShadow position={[lx, ly, lz]}>
+            <cylinderGeometry args={[0.052, 0.046, 0.24, 12]} />
+            <meshStandardMaterial color="#5B4F55" roughness={0.62} />
+          </mesh>
+          <mesh castShadow position={[lx, 0.03, lz]}>
+            <cylinderGeometry args={[0.048, 0.056, 0.06, 12]} />
+            <meshStandardMaterial color="#342C30" roughness={0.45} />
+          </mesh>
+        </group>
+      ))}
+      {/* Core Wool Fleece + Cloud Puffs */}
+      <mesh castShadow position={[0, 0.48, 0]} scale={[1.05, 0.96, 1.18]}>
+        <sphereGeometry args={[0.36, 20, 16]} />
+        <meshStandardMaterial color="#FFFDF7" roughness={0.85} />
+      </mesh>
+      {woolPuffs.map(([wx, wy, wz, wr], idx) => (
+        <mesh key={idx} castShadow position={[wx, wy, wz]}>
+          <sphereGeometry args={[wr, 14, 12]} />
+          <meshStandardMaterial color="#FFFDF7" roughness={0.85} />
+        </mesh>
+      ))}
+      {/* Fluffy Wool Tail */}
+      <mesh castShadow position={[0, 0.5, -0.42]}>
+        <sphereGeometry args={[0.13, 12, 12]} />
+        <meshStandardMaterial color="#FFFDF7" roughness={0.85} />
+      </mesh>
+      {/* Contrasting Dark Warm-Brown Head + White Wool Crown */}
+      <group position={[0, 0.78, 0.36]}>
+        <mesh castShadow scale={[0.94, 1.02, 1.06]}>
+          <sphereGeometry args={[0.265, 22, 18]} />
+          <meshStandardMaterial color="#5B4F55" roughness={0.58} />
+        </mesh>
+        {/* White Wool Forehead Tuft */}
+        {[
+          [0, 0.23, 0.04, 0.13],
+          [-0.1, 0.2, 0.04, 0.11],
+          [0.1, 0.2, 0.04, 0.11],
+        ].map(([px, py, pz, pr], idx) => (
+          <mesh key={idx} castShadow position={[px, py, pz]}>
+            <sphereGeometry args={[pr, 12, 12]} />
+            <meshStandardMaterial color="#FFFDF7" roughness={0.85} />
+          </mesh>
+        ))}
+        {/* Floppy Drooping Side Ears */}
+        {([-0.26, 0.26] as const).map((ex, i) => (
+          <group key={i} position={[ex, 0.03, -0.02]} rotation={[0.12, 0, ex < 0 ? 0.68 : -0.68]}>
+            <mesh castShadow>
+              <capsuleGeometry args={[0.055, 0.12, 8, 12]} />
+              <meshStandardMaterial color="#5B4F55" roughness={0.58} />
+            </mesh>
+            <mesh position={[0, 0, 0.035]}>
+              <capsuleGeometry args={[0.034, 0.08, 6, 8]} />
+              <meshStandardMaterial color="#F7B2C4" roughness={0.65} />
+            </mesh>
+          </group>
+        ))}
+        {/* Soft Pink Nose */}
+        <mesh position={[0, -0.06, 0.27]} scale={[1.15, 0.85, 0.8]}>
+          <sphereGeometry args={[0.045, 12, 12]} />
+          <meshStandardMaterial color="#F49CB5" roughness={0.45} />
+        </mesh>
+        <CartoonEyes xOffset={0.105} y={0.05} z={0.245} sleepy={sleepy} eyeSize={0.046} />
+      </group>
+    </group>
+  );
+}
+
+function PenguinMesh({ sleepy }: { sleepy: boolean }) {
+  const wingL = useRef<THREE.Mesh>(null);
+  const wingR = useRef<THREE.Mesh>(null);
+
+  useFrame((state) => {
+    const flap = Math.sin(state.clock.elapsedTime * 4.5) * 0.12;
+    if (wingL.current) wingL.current.rotation.z = 0.28 + flap;
+    if (wingR.current) wingR.current.rotation.z = -0.28 - flap;
+  });
+
+  return (
+    <group>
+      {/* Plump Upright Navy-Charcoal Body */}
+      <mesh castShadow position={[0, 0.48, 0]} scale={[0.96, 1.15, 0.88]}>
+        <sphereGeometry args={[0.38, 24, 20]} />
+        <meshStandardMaterial color="#28334A" roughness={0.5} />
+      </mesh>
+      {/* Snow-White Belly Oval */}
+      <mesh position={[0, 0.44, 0.14]} scale={[0.78, 0.98, 0.66]}>
+        <sphereGeometry args={[0.34, 22, 18]} />
+        <meshStandardMaterial color="#FFFFFF" roughness={0.55} />
+      </mesh>
+      {/* Bright Orange Webbed Feet */}
+      {([-0.15, 0.15] as const).map((fx, i) => (
+        <mesh key={i} castShadow position={[fx, 0.04, 0.2]} scale={[1.05, 0.36, 1.48]}>
+          <sphereGeometry args={[0.115, 14, 12]} />
+          <meshStandardMaterial color="#FF8A2B" roughness={0.45} />
+        </mesh>
+      ))}
+      {/* Flapping Flippers */}
+      <mesh ref={wingL} castShadow position={[-0.37, 0.5, 0.02]} rotation={[0, 0, 0.28]} scale={[0.42, 1.1, 0.65]}>
+        <sphereGeometry args={[0.24, 14, 14]} />
+        <meshStandardMaterial color="#28334A" roughness={0.5} />
+      </mesh>
+      <mesh ref={wingR} castShadow position={[0.37, 0.5, 0.02]} rotation={[0, 0, -0.28]} scale={[0.42, 1.1, 0.65]}>
+        <sphereGeometry args={[0.24, 14, 14]} />
+        <meshStandardMaterial color="#28334A" roughness={0.5} />
+      </mesh>
+      {/* Round Navy Head + White Heart Cheek Mask + Orange Beak */}
+      <group position={[0, 0.96, 0.04]}>
+        <mesh castShadow>
+          <sphereGeometry args={[0.31, 22, 18]} />
+          <meshStandardMaterial color="#28334A" roughness={0.5} />
+        </mesh>
+        {([-0.1, 0.1] as const).map((px, i) => (
+          <mesh key={i} position={[px, 0.01, 0.19]} scale={[1, 1.05, 0.65]}>
+            <sphereGeometry args={[0.165, 16, 14]} />
+            <meshStandardMaterial color="#FFFFFF" roughness={0.55} />
+          </mesh>
+        ))}
+        {/* Bright Orange Pointed Beak */}
+        <mesh castShadow position={[0, -0.04, 0.32]} rotation={[Math.PI / 2, 0, 0]}>
+          <coneGeometry args={[0.088, 0.2, 12]} />
+          <meshStandardMaterial color="#FF8A2B" roughness={0.42} />
+        </mesh>
+        <CartoonEyes xOffset={0.12} y={0.055} z={0.285} sleepy={sleepy} eyeSize={0.048} />
+      </group>
+    </group>
+  );
+}
+
+function FrogMesh({ sleepy }: { sleepy: boolean }) {
+  return (
+    <group>
+      {/* Crouched Plump Leaf-Green Torso */}
+      <mesh castShadow position={[0, 0.32, 0]} scale={[1.1, 0.82, 1.05]}>
+        <sphereGeometry args={[0.36, 22, 18]} />
+        <meshStandardMaterial color="#5ED35A" roughness={0.48} />
+      </mesh>
+      {/* Soft Lime-Yellow Belly */}
+      <mesh position={[0, 0.28, 0.2]} scale={[0.92, 0.72, 0.68]}>
+        <sphereGeometry args={[0.27, 18, 14]} />
+        <meshStandardMaterial color="#DDF7B5" roughness={0.58} />
+      </mesh>
+      {/* Folded Muscular Hind Thighs + Splayed Feet */}
+      {([-0.34, 0.34] as const).map((hx, i) => (
+        <group key={i}>
+          <mesh castShadow position={[hx, 0.22, -0.04]} scale={[0.74, 0.86, 1.24]}>
+            <sphereGeometry args={[0.185, 16, 14]} />
+            <meshStandardMaterial color="#4DC249" roughness={0.5} />
+          </mesh>
+          <mesh castShadow position={[hx * 1.06, 0.045, 0.16]} scale={[1.15, 0.36, 1.45]}>
+            <sphereGeometry args={[0.115, 12, 10]} />
+            <meshStandardMaterial color="#5ED35A" roughness={0.5} />
+          </mesh>
+        </group>
+      ))}
+      {/* Front Stubby Arms/Legs */}
+      {([-0.19, 0.19] as const).map((fx, i) => (
+        <group key={i}>
+          <mesh castShadow position={[fx, 0.15, 0.28]} rotation={[0.25, 0, fx < 0 ? 0.18 : -0.18]}>
+            <capsuleGeometry args={[0.055, 0.16, 8, 10]} />
+            <meshStandardMaterial color="#5ED35A" roughness={0.5} />
+          </mesh>
+          <mesh castShadow position={[fx, 0.035, 0.34]} scale={[1.05, 0.38, 1.35]}>
+            <sphereGeometry args={[0.072, 10, 10]} />
+            <meshStandardMaterial color="#5ED35A" roughness={0.5} />
+          </mesh>
+        </group>
+      ))}
+      {/* Wide Frog Head with Iconic High Bulging Top Eyes */}
+      <group position={[0, 0.65, 0.08]}>
+        <mesh castShadow scale={[1.22, 0.78, 0.96]}>
+          <sphereGeometry args={[0.3, 22, 18]} />
+          <meshStandardMaterial color="#5ED35A" roughness={0.48} />
+        </mesh>
+        {/* Twin High Bulging Eye Domes */}
+        {([-0.165, 0.165] as const).map((ex, i) => (
+          <mesh key={i} castShadow position={[ex, 0.21, 0.08]}>
+            <sphereGeometry args={[0.12, 16, 14]} />
+            <meshStandardMaterial color="#5ED35A" roughness={0.48} />
+          </mesh>
+        ))}
+        {/* Wide Cheerful Frog Smile */}
+        <mesh position={[0, -0.02, 0.255]} rotation={[0.2, 0, Math.PI * 1.12]}>
+          <torusGeometry args={[0.155, 0.013, 8, 18, Math.PI * 0.76]} />
+          <meshStandardMaterial color="#255924" roughness={0.45} />
+        </mesh>
+        {/* Pink Cheek Blushes */}
+        {([-0.24, 0.24] as const).map((bx, i) => (
+          <mesh key={i} position={[bx, 0, 0.23]} scale={[1.25, 0.75, 0.35]}>
+            <sphereGeometry args={[0.052, 10, 10]} />
+            <meshStandardMaterial color="#FF99AD" transparent opacity={0.68} roughness={0.75} />
+          </mesh>
+        ))}
+        <CartoonEyes xOffset={0.165} y={0.22} z={0.17} sleepy={sleepy} eyeSize={0.062} showBlush={false} />
+      </group>
+    </group>
+  );
+}
+
+function ChickenMesh({ sleepy }: { sleepy: boolean }) {
+  return (
+    <group>
+      {/* Plump Cream Hen Body */}
+      <mesh castShadow position={[0, 0.44, 0]} scale={[0.96, 0.92, 1.14]}>
+        <sphereGeometry args={[0.35, 22, 18]} />
+        <meshStandardMaterial color="#FFF8E8" roughness={0.58} />
+      </mesh>
+      {/* Tucked Side Wings */}
+      {([-0.33, 0.33] as const).map((wx, i) => (
+        <mesh key={i} castShadow position={[wx, 0.46, 0.02]} rotation={[0.1, 0, wx < 0 ? 0.18 : -0.18]} scale={[0.42, 0.78, 1.12]}>
+          <sphereGeometry args={[0.21, 16, 14]} />
+          <meshStandardMaterial color="#F4E4C3" roughness={0.6} />
+        </mesh>
+      ))}
+      {/* Upright 3-Feather Fanned Tail */}
+      {[-0.28, 0, 0.28].map((tz, idx) => (
+        <mesh
+          key={idx}
+          castShadow
+          position={[tz * 0.32, 0.68, -0.35]}
+          rotation={[-0.45, 0, tz]}
+          scale={[0.65, 1.35, 0.32]}
+        >
+          <sphereGeometry args={[0.14, 12, 12]} />
+          <meshStandardMaterial color={idx === 1 ? '#FFF8E8' : '#F2DEC0'} roughness={0.62} />
+        </mesh>
+      ))}
+      {/* Thin Bright Orange Legs + 3-Toed Claws */}
+      {([-0.13, 0.13] as const).map((lx, i) => (
+        <group key={i}>
+          <mesh castShadow position={[lx, 0.12, 0.04]}>
+            <cylinderGeometry args={[0.026, 0.026, 0.22, 10]} />
+            <meshStandardMaterial color="#FF9B26" roughness={0.45} />
+          </mesh>
+          <mesh castShadow position={[lx, 0.025, 0.09]} scale={[1.25, 0.32, 1.45]}>
+            <sphereGeometry args={[0.072, 10, 10]} />
+            <meshStandardMaterial color="#FF9B26" roughness={0.45} />
+          </mesh>
+        </group>
+      ))}
+      {/* Head + Red Comb (Jengger) + Orange Beak + Red Wattle (Gelambir) */}
+      <group position={[0, 0.82, 0.16]}>
+        <mesh castShadow>
+          <sphereGeometry args={[0.265, 22, 18]} />
+          <meshStandardMaterial color="#FFF8E8" roughness={0.56} />
+        </mesh>
+        {/* 3-Lobed Red Cockscomb */}
+        {[
+          [0, 0.28, 0.05, 0.068],
+          [0, 0.3, -0.02, 0.078],
+          [0, 0.26, -0.1, 0.062],
+        ].map(([cx, cy, cz, cr], idx) => (
+          <mesh key={idx} castShadow position={[cx, cy, cz]} scale={[0.72, 1.15, 0.95]}>
+            <sphereGeometry args={[cr, 12, 12]} />
+            <meshStandardMaterial color="#E83636" roughness={0.42} />
+          </mesh>
+        ))}
+        {/* Pointed Orange Beak */}
+        <mesh castShadow position={[0, -0.01, 0.28]} rotation={[Math.PI / 2, 0, 0]}>
+          <coneGeometry args={[0.072, 0.18, 10]} />
+          <meshStandardMaterial color="#FFA024" roughness={0.4} />
+        </mesh>
+        {/* Double Red Wattle under Beak */}
+        {([-0.032, 0.032] as const).map((wx, i) => (
+          <mesh key={i} castShadow position={[wx, -0.11, 0.24]} scale={[0.82, 1.25, 0.82]}>
+            <sphereGeometry args={[0.044, 10, 10]} />
+            <meshStandardMaterial color="#E83636" roughness={0.42} />
+          </mesh>
+        ))}
+        <CartoonEyes xOffset={0.12} y={0.05} z={0.23} sleepy={sleepy} eyeSize={0.048} />
+      </group>
+    </group>
+  );
+}
+
+function ZebraMesh({ sleepy, tex }: { sleepy: boolean; tex: THREE.CanvasTexture }) {
+  const maneIndices = [0, 1, 2, 3, 4, 5];
+
+  return (
+    <group>
+      {/* Striped Equine Torso */}
+      <mesh castShadow position={[0, 0.48, 0]} scale={[0.92, 0.88, 1.26]}>
+        <sphereGeometry args={[0.35, 22, 18]} />
+        <meshStandardMaterial map={tex} roughness={0.56} />
+      </mesh>
+      {/* 4 Striped Legs + Glossy Black Hooves */}
+      {[
+        [-0.16, 0.18, 0.19],
+        [0.16, 0.18, 0.19],
+        [-0.16, 0.18, -0.19],
+        [0.16, 0.18, -0.19],
+      ].map(([lx, ly, lz], i) => (
+        <group key={i}>
+          <mesh castShadow position={[lx, ly, lz]}>
+            <cylinderGeometry args={[0.056, 0.052, 0.32, 12]} />
+            <meshStandardMaterial map={tex} roughness={0.58} />
+          </mesh>
+          <mesh castShadow position={[lx, 0.035, lz]}>
+            <cylinderGeometry args={[0.052, 0.06, 0.07, 12]} />
+            <meshStandardMaterial color="#23232A" roughness={0.35} />
+          </mesh>
+        </group>
+      ))}
+      {/* Tail + Black Tip Tuft */}
+      <mesh castShadow position={[0, 0.42, -0.43]} rotation={[0.5, 0, 0]}>
+        <capsuleGeometry args={[0.032, 0.24, 6, 10]} />
+        <meshStandardMaterial color="#FFFFFF" roughness={0.58} />
+      </mesh>
+      <mesh castShadow position={[0, 0.27, -0.52]}>
+        <sphereGeometry args={[0.062, 10, 10]} />
+        <meshStandardMaterial color="#23232A" roughness={0.62} />
+      </mesh>
+      {/* Striped Arched Neck */}
+      <mesh castShadow position={[0, 0.76, 0.24]} rotation={[0.3, 0, 0]}>
+        <cylinderGeometry args={[0.13, 0.17, 0.38, 16]} />
+        <meshStandardMaterial map={tex} roughness={0.56} />
+      </mesh>
+      {/* Alternating Black & White Upright Mohawk Mane */}
+      {maneIndices.map((idx) => (
+        <mesh
+          key={idx}
+          castShadow
+          position={[0, 1.24 - idx * 0.085, 0.31 - idx * 0.045]}
+          scale={[0.7, 1.05, 0.95]}
+        >
+          <sphereGeometry args={[0.058, 10, 10]} />
+          <meshStandardMaterial color={idx % 2 === 0 ? '#23232A' : '#FFFFFF'} roughness={0.65} />
+        </mesh>
+      ))}
+      {/* Elongated Striped Head + Charcoal Muzzle + Ears */}
+      <group position={[0, 1.02, 0.35]}>
+        <mesh castShadow scale={[0.96, 0.96, 1.12]}>
+          <sphereGeometry args={[0.235, 22, 18]} />
+          <meshStandardMaterial map={tex} roughness={0.56} />
+        </mesh>
+        {/* Smooth Charcoal Muzzle */}
+        <mesh castShadow position={[0, -0.05, 0.22]} scale={[1.04, 0.84, 1.1]}>
+          <sphereGeometry args={[0.14, 16, 14]} />
+          <meshStandardMaterial color="#363640" roughness={0.48} />
+        </mesh>
+        {/* Nostrils */}
+        {([-0.045, 0.045] as const).map((nx, i) => (
+          <mesh key={i} position={[nx, -0.02, 0.36]}>
+            <sphereGeometry args={[0.02, 8, 8]} />
+            <meshStandardMaterial color="#18181D" roughness={0.4} />
+          </mesh>
+        ))}
+        {/* Pointed Zebra Ears */}
+        {([-0.145, 0.145] as const).map((ex, i) => (
+          <group key={i} position={[ex, 0.22, -0.02]} rotation={[0, 0, ex < 0 ? 0.24 : -0.24]}>
+            <mesh castShadow>
+              <coneGeometry args={[0.058, 0.16, 10]} />
+              <meshStandardMaterial color="#FFFFFF" roughness={0.58} />
+            </mesh>
+            <mesh position={[0, 0.04, 0]}>
+              <coneGeometry args={[0.036, 0.09, 10]} />
+              <meshStandardMaterial color="#23232A" roughness={0.58} />
+            </mesh>
+          </group>
+        ))}
+        <CartoonEyes xOffset={0.125} y={0.055} z={0.19} sleepy={sleepy} eyeSize={0.048} />
+      </group>
+    </group>
+  );
+}
+
+function TurtleMesh({ sleepy, tex }: { sleepy: boolean; tex: THREE.CanvasTexture }) {
+  return (
+    <group>
+      {/* Cream-Yellow Shell Rim */}
+      <mesh castShadow position={[0, 0.19, -0.04]} scale={[1.08, 0.34, 1.22]}>
+        <cylinderGeometry args={[0.53, 0.5, 0.24, 28]} />
+        <meshStandardMaterial color="#F2E2A8" roughness={0.54} />
+      </mesh>
+      {/* Large Domed Hex-Patterned Turtle Shell */}
+      <mesh castShadow position={[0, 0.22, -0.04]} scale={[1.05, 0.72, 1.18]}>
+        <sphereGeometry args={[0.52, 24, 18, 0, Math.PI * 2, 0, Math.PI * 0.55]} />
+        <meshStandardMaterial map={tex} roughness={0.48} />
+      </mesh>
+      {/* 4 Stubby Emerald-Green Paddling Legs */}
+      {[
+        [-0.38, 0.08, 0.26],
+        [0.38, 0.08, 0.26],
+        [-0.36, 0.08, -0.32],
+        [0.36, 0.08, -0.32],
+      ].map(([lx, ly, lz], i) => (
+        <mesh key={i} castShadow position={[lx, ly, lz]} rotation={[0, lx < 0 ? 0.35 : -0.35, 0]} scale={[0.85, 0.62, 1.32]}>
+          <sphereGeometry args={[0.125, 14, 12]} />
+          <meshStandardMaterial color="#5AB868" roughness={0.52} />
+        </mesh>
+      ))}
+      {/* Little Green Tail */}
+      <mesh castShadow position={[0, 0.13, -0.66]} rotation={[-Math.PI / 2, 0, 0]}>
+        <coneGeometry args={[0.055, 0.16, 10]} />
+        <meshStandardMaterial color="#5AB868" roughness={0.54} />
+      </mesh>
+      {/* Curved Green Neck + Friendly Round Head */}
+      <mesh castShadow position={[0, 0.25, 0.5]} rotation={[0.62, 0, 0]}>
+        <capsuleGeometry args={[0.1, 0.18, 8, 12]} />
+        <meshStandardMaterial color="#5AB868" roughness={0.52} />
+      </mesh>
+      <group position={[0, 0.42, 0.65]}>
+        <mesh castShadow scale={[1.02, 0.94, 1.08]}>
+          <sphereGeometry args={[0.22, 22, 18]} />
+          <meshStandardMaterial color="#67CA75" roughness={0.5} />
+        </mesh>
+        {/* Happy Smile Line */}
+        <mesh position={[0, -0.05, 0.215]} rotation={[0.18, 0, Math.PI * 1.15]}>
+          <torusGeometry args={[0.08, 0.011, 8, 14, Math.PI * 0.7]} />
+          <meshStandardMaterial color="#275E33" roughness={0.45} />
+        </mesh>
+        <CartoonEyes xOffset={0.11} y={0.05} z={0.185} sleepy={sleepy} eyeSize={0.05} />
+      </group>
+    </group>
+  );
+}
+
 export function CritterModel({
   critterId,
   position = [0, 0, 0],
@@ -1083,7 +1721,60 @@ export function CritterModel({
         }
       }
     });
-    return { cat, cow, trex };
+    const giraffe = makePatternTexture('#F7C948', (ctx) => {
+      ctx.fillStyle = '#9B5B28';
+      [
+        [44, 52, 26, 22, 0.2],
+        [142, 46, 28, 20, -0.3],
+        [222, 82, 24, 24, 0.4],
+        [82, 134, 30, 22, -0.2],
+        [182, 146, 28, 25, 0.3],
+        [42, 212, 25, 21, 0.1],
+        [136, 216, 29, 22, -0.25],
+        [224, 206, 22, 24, 0.35],
+      ].forEach(([x, y, rx, ry, rot]) => {
+        ctx.beginPath();
+        ctx.ellipse(x, y, rx, ry, rot, 0, Math.PI * 2);
+        ctx.fill();
+      });
+    });
+    const zebra = makePatternTexture('#FFFFFF', (ctx) => {
+      ctx.fillStyle = '#222228';
+      for (let y = 16; y < 256; y += 36) {
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.quadraticCurveTo(64, y + 12, 128, y);
+        ctx.quadraticCurveTo(192, y - 12, 256, y);
+        ctx.lineTo(256, y + 16);
+        ctx.quadraticCurveTo(192, y + 4, 128, y + 16);
+        ctx.quadraticCurveTo(64, y + 28, 0, y + 16);
+        ctx.closePath();
+        ctx.fill();
+      }
+    });
+    const turtle = makePatternTexture('#4A9E5A', (ctx) => {
+      ctx.strokeStyle = '#2D6B3C';
+      ctx.lineWidth = 7;
+      for (let row = 0; row < 5; row++) {
+        for (let col = 0; col < 5; col++) {
+          const cx = col * 64 + (row % 2) * 32;
+          const cy = row * 56;
+          ctx.fillStyle = (row + col) % 2 === 0 ? '#67C46D' : '#53AD5C';
+          ctx.beginPath();
+          for (let k = 0; k < 6; k++) {
+            const a = (k * Math.PI) / 3 + Math.PI / 6;
+            const px = cx + Math.cos(a) * 30;
+            const py = cy + Math.sin(a) * 30;
+            if (k === 0) ctx.moveTo(px, py);
+            else ctx.lineTo(px, py);
+          }
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+        }
+      }
+    });
+    return { cat, cow, trex, giraffe, zebra, turtle };
   }, []);
 
   useEffect(() => {
@@ -1091,6 +1782,9 @@ export function CritterModel({
       textures.cat.dispose();
       textures.cow.dispose();
       textures.trex.dispose();
+      textures.giraffe.dispose();
+      textures.zebra.dispose();
+      textures.turtle.dispose();
     };
   }, [textures]);
 
@@ -1168,6 +1862,14 @@ export function CritterModel({
         {critterId === 'lion' && <LionMesh sleepy={sleepy} />}
         {critterId === 'rabbit' && <RabbitMesh sleepy={sleepy} />}
         {critterId === 'panda' && <PandaMesh sleepy={sleepy} />}
+        {critterId === 'giraffe' && <GiraffeMesh sleepy={sleepy} tex={textures.giraffe} />}
+        {critterId === 'monkey' && <MonkeyMesh sleepy={sleepy} />}
+        {critterId === 'sheep' && <SheepMesh sleepy={sleepy} />}
+        {critterId === 'penguin' && <PenguinMesh sleepy={sleepy} />}
+        {critterId === 'frog' && <FrogMesh sleepy={sleepy} />}
+        {critterId === 'chicken' && <ChickenMesh sleepy={sleepy} />}
+        {critterId === 'zebra' && <ZebraMesh sleepy={sleepy} tex={textures.zebra} />}
+        {critterId === 'turtle' && <TurtleMesh sleepy={sleepy} tex={textures.turtle} />}
         {critterId === 'trex' && <TRexMesh sleepy={sleepy} tex={textures.trex} />}
         {critterId === 'triceratops' && <TriceratopsMesh sleepy={sleepy} />}
         {critterId === 'brachiosaurus' && <BrachiosaurusMesh sleepy={sleepy} />}

@@ -170,7 +170,8 @@ function pickCompareRound(filter: CompareFilter, prevAttr?: CompareAttribute): C
         ? 'tall'
         : 'short';
     const tallOnLeft = Math.random() < 0.5;
-    const tallScale = pair.tall === 'brachiosaurus' ? 1.05 : 1.02;
+    const tallScale =
+      pair.tall === 'giraffe' ? 0.96 : pair.tall === 'brachiosaurus' ? 1.05 : 1.02;
     const shortScale = 0.72;
     const left = tallOnLeft
       ? { critterId: pair.tall, scale: tallScale }

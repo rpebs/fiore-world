@@ -825,6 +825,40 @@ class SoundEngine {
         this.playTone(380, 520, 0.11, 'sine', 0.18, 0);
         this.playTone(520, 640, 0.13, 'sine', 0.18, 0.14);
         break;
+      case 'giraffe':
+        this.playTone(340, 480, 0.14, 'sine', 0.18, 0);
+        this.playTone(460, 560, 0.18, 'sine', 0.16, 0.16);
+        break;
+      case 'monkey':
+        this.playTone(460, 740, 0.11, 'triangle', 0.2, 0);
+        this.playTone(680, 960, 0.12, 'triangle', 0.2, 0.14);
+        break;
+      case 'sheep':
+        this.playTone(310, 290, 0.12, 'sawtooth', 0.14, 0, 950);
+        this.playTone(330, 280, 0.14, 'sawtooth', 0.14, 0.14, 950);
+        this.playTone(315, 275, 0.18, 'sawtooth', 0.13, 0.29, 900);
+        break;
+      case 'penguin':
+        this.playTone(520, 430, 0.11, 'triangle', 0.19, 0);
+        this.playTone(560, 460, 0.13, 'triangle', 0.19, 0.14);
+        break;
+      case 'frog':
+        this.playTone(190, 340, 0.11, 'sawtooth', 0.16, 0, 720);
+        this.playTone(210, 390, 0.13, 'sawtooth', 0.16, 0.18, 760);
+        break;
+      case 'chicken':
+        this.playTone(540, 720, 0.08, 'triangle', 0.19, 0);
+        this.playTone(620, 820, 0.08, 'triangle', 0.19, 0.11);
+        this.playTone(700, 940, 0.18, 'triangle', 0.2, 0.22);
+        break;
+      case 'zebra':
+        this.playTone(520, 780, 0.13, 'sawtooth', 0.14, 0, 1250);
+        this.playTone(760, 460, 0.22, 'sawtooth', 0.14, 0.14, 1150);
+        break;
+      case 'turtle':
+        this.playTone(280, 340, 0.16, 'sine', 0.18, 0);
+        this.playTone(340, 420, 0.18, 'sine', 0.18, 0.18);
+        break;
       case 'trex':
         this.playTone(190, 95, 0.42, 'sawtooth', 0.19, 0, 580);
         this.playTone(240, 115, 0.3, 'sawtooth', 0.15, 0.18, 680);
