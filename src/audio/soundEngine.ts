@@ -1,4 +1,4 @@
-import { BgmTheme, CritterId, LanguageMode, TrafficLightState, VehicleId } from '../types';
+import { BgmTheme, CritterId, LanguageMode, TrafficLightState, VehicleId, WeatherMode } from '../types';
 import { XYLOPHONE_KEYS } from '../data/critters';
 
 const CUSTOM_PRAISE_KEY = 'fiore_custom_praise';
@@ -740,6 +740,27 @@ class SoundEngine {
   public playPaintStamp(): void {
     this.playTone(280, 580, 0.1, 'triangle', 0.2, 0);
     this.playTone(880, 1046.5, 0.13, 'sine', 0.16, 0.08);
+  }
+
+  public playWeatherSound(weather: WeatherMode): void {
+    if (weather === 'rain') {
+      [740, 620, 880, 540, 790].forEach((f, idx) => {
+        this.playTone(f, f * 0.72, 0.08, 'sine', 0.15, idx * 0.065);
+      });
+    } else if (weather === 'snow') {
+      [1046.5, 1318.5, 1567.98].forEach((f, idx) => {
+        this.playTone(f, f * 1.02, 0.22, 'sine', 0.14, idx * 0.09);
+      });
+    } else {
+      [523.25, 659.25, 783.99, 1046.5].forEach((f, idx) => {
+        this.playTone(f, f * 1.01, 0.18, 'triangle', 0.16, idx * 0.07);
+      });
+    }
+  }
+
+  public playPropPop(): void {
+    this.playTone(587.33, 880, 0.12, 'sine', 0.18, 0);
+    this.playTone(880, 1174.66, 0.14, 'triangle', 0.16, 0.08);
   }
 
   public playVehicleSound(id: VehicleId): void {

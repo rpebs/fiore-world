@@ -1,15 +1,24 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ThreeEvent, useFrame } from '@react-three/fiber';
 import { Environment, Lightformer, Sparkles } from '@react-three/drei';
 import * as THREE from 'three';
-import { AppMode, BurstEvent, TreatFlightEvent, TreatType } from '../../types';
+import {
+  AppMode,
+  BackgroundPropId,
+  BurstEvent,
+  TreatFlightEvent,
+  TreatType,
+  WeatherMode,
+} from '../../types';
 
 interface DioramaStageProps {
   mode: AppMode;
+  weather: WeatherMode;
   isNightMode: boolean;
   eggCracked: boolean;
   onTapEgg?: () => void;
   onTapIsland?: () => void;
+  onTapProp?: (prop: BackgroundPropId, pos: [number, number, number]) => void;
 }
 
 function createGrassTexture(): THREE.CanvasTexture {
@@ -37,7 +46,15 @@ function createGrassTexture(): THREE.CanvasTexture {
   return tex;
 }
 
-function GradientSkyDome({ mode, isNightMode }: { mode: AppMode; isNightMode: boolean }) {
+function GradientSkyDome({
+  mode,
+  weather,
+  isNightMode,
+}: {
+  mode: AppMode;
+  weather: WeatherMode;
+  isNightMode: boolean;
+}) {
   const matRef = useRef<THREE.ShaderMaterial>(null);
 
   const uniforms = useMemo(
@@ -52,13 +69,33 @@ function GradientSkyDome({ mode, isNightMode }: { mode: AppMode; isNightMode: bo
   const dayBot = useMemo(() => new THREE.Color('#DCF4FF'), []);
   const dinoTop = useMemo(() => new THREE.Color('#40BFA5'), []);
   const dinoBot = useMemo(() => new THREE.Color('#E0FCEB'), []);
+  const rainTop = useMemo(() => new THREE.Color('#5E8CC9'), []);
+  const rainBot = useMemo(() => new THREE.Color('#B5D6F2'), []);
+  const snowTop = useMemo(() => new THREE.Color('#6FA8DF'), []);
+  const snowBot = useMemo(() => new THREE.Color('#EAF7FF'), []);
   const nightTop = useMemo(() => new THREE.Color('#13183A'), []);
   const nightBot = useMemo(() => new THREE.Color('#2E3A78'), []);
 
   useFrame((_, delta) => {
     if (!matRef.current) return;
-    const tTop = isNightMode ? nightTop : mode === 'dinos' ? dinoTop : dayTop;
-    const tBot = isNightMode ? nightBot : mode === 'dinos' ? dinoBot : dayBot;
+    const tTop = isNightMode
+      ? nightTop
+      : weather === 'rain'
+      ? rainTop
+      : weather === 'snow'
+      ? snowTop
+      : mode === 'dinos'
+      ? dinoTop
+      : dayTop;
+    const tBot = isNightMode
+      ? nightBot
+      : weather === 'rain'
+      ? rainBot
+      : weather === 'snow'
+      ? snowBot
+      : mode === 'dinos'
+      ? dinoBot
+      : dayBot;
     matRef.current.uniforms.uTopColor.value.lerp(tTop, Math.min(1, delta * 3));
     matRef.current.uniforms.uBottomColor.value.lerp(tBot, Math.min(1, delta * 3));
   });
@@ -93,12 +130,102 @@ function GradientSkyDome({ mode, isNightMode }: { mode: AppMode; isNightMode: bo
   );
 }
 
-export function SkyAndLights({ mode, isNightMode }: { mode: AppMode; isNightMode: boolean }) {
+function RainParticles() {
+  const ref = useRef<THREE.Group>(null);
+  const drops = useMemo(
+    () =>
+      Array.from({ length: 44 }, (_, i) => ({
+        x: ((i * 1.73) % 7.4) - 3.7,
+        z: ((i * 2.11) % 5.6) - 2.8,
+        speed: 4.5 + (i % 4) * 0.85,
+        offset: (i * 0.17) % 1,
+      })),
+    []
+  );
+
+  useFrame((state) => {
+    const g = ref.current;
+    if (!g) return;
+    const t = state.clock.elapsedTime;
+    g.children.forEach((child, idx) => {
+      const d = drops[idx];
+      if (!d) return;
+      const cycle = (t * (d.speed / 4.2) + d.offset) % 1;
+      child.position.set(d.x, 4.2 - cycle * 4.3, d.z);
+    });
+  });
+
+  return (
+    <group ref={ref}>
+      {drops.map((_, idx) => (
+        <mesh key={idx}>
+          <capsuleGeometry args={[0.015, 0.12, 4, 6]} />
+          <meshBasicMaterial color="#9BE0FF" transparent opacity={0.78} />
+        </mesh>
+      ))}
+    </group>
+  );
+}
+
+function SnowParticles() {
+  const ref = useRef<THREE.Group>(null);
+  const flakes = useMemo(
+    () =>
+      Array.from({ length: 44 }, (_, i) => ({
+        x: ((i * 1.91) % 7.6) - 3.8,
+        z: ((i * 2.37) % 5.8) - 2.9,
+        speed: 0.9 + (i % 4) * 0.25,
+        offset: (i * 0.23) % 1,
+        size: 0.045 + (i % 3) * 0.018,
+      })),
+    []
+  );
+
+  useFrame((state) => {
+    const g = ref.current;
+    if (!g) return;
+    const t = state.clock.elapsedTime;
+    g.children.forEach((child, idx) => {
+      const f = flakes[idx];
+      if (!f) return;
+      const cycle = (t * (f.speed * 0.25) + f.offset) % 1;
+      child.position.set(
+        f.x + Math.sin(t * 1.6 + idx) * 0.22,
+        4.1 - cycle * 4.2,
+        f.z + Math.cos(t * 1.3 + idx) * 0.15
+      );
+    });
+  });
+
+  return (
+    <group ref={ref}>
+      {flakes.map((f, idx) => (
+        <mesh key={idx}>
+          <sphereGeometry args={[f.size, 8, 8]} />
+          <meshBasicMaterial color="#FFFFFF" transparent opacity={0.9} />
+        </mesh>
+      ))}
+    </group>
+  );
+}
+
+export function SkyAndLights({
+  mode,
+  weather,
+  isNightMode,
+  onTapProp,
+}: {
+  mode: AppMode;
+  weather: WeatherMode;
+  isNightMode: boolean;
+  onTapProp?: (prop: BackgroundPropId, pos: [number, number, number]) => void;
+}) {
   const hemiRef = useRef<THREE.HemisphereLight>(null);
   const dirRef = useRef<THREE.DirectionalLight>(null);
   const sunRef = useRef<THREE.Group>(null);
   const moonRef = useRef<THREE.Group>(null);
   const starsRef = useRef<THREE.Group>(null);
+  const [sunPop, setSunPop] = useState(0);
 
   const starPositions = useMemo(
     () =>
@@ -118,23 +245,26 @@ export function SkyAndLights({ mode, isNightMode }: { mode: AppMode; isNightMode
     if (hemiRef.current) {
       hemiRef.current.intensity = THREE.MathUtils.lerp(
         hemiRef.current.intensity,
-        isNightMode ? 0.55 : 0.95,
+        isNightMode ? 0.55 : weather === 'rain' ? 0.85 : 0.95,
         delta * 3
       );
     }
     if (dirRef.current) {
       dirRef.current.intensity = THREE.MathUtils.lerp(
         dirRef.current.intensity,
-        isNightMode ? 0.55 : 1.45,
+        isNightMode ? 0.55 : weather === 'rain' ? 1.05 : 1.45,
         delta * 3
       );
     }
 
     const t = state.clock.elapsedTime;
     if (sunRef.current) {
-      const targetY = isNightMode ? -4.5 : 4.25;
+      const targetY = isNightMode || weather === 'rain' ? -4.5 : 4.25;
       sunRef.current.position.y = THREE.MathUtils.lerp(sunRef.current.position.y, targetY, delta * 3);
-      sunRef.current.rotation.z = t * 0.14;
+      sunRef.current.rotation.z = t * (sunPop > 0 ? 1.8 : 0.14);
+      const targetScale = sunPop > 0 ? 1.22 : 1;
+      const nextS = THREE.MathUtils.lerp(sunRef.current.scale.x, targetScale, delta * 8);
+      sunRef.current.scale.setScalar(nextS);
     }
     if (moonRef.current) {
       const targetY = isNightMode ? 4.15 : -4.5;
@@ -148,7 +278,7 @@ export function SkyAndLights({ mode, isNightMode }: { mode: AppMode; isNightMode
 
   return (
     <>
-      <GradientSkyDome mode={mode} isNightMode={isNightMode} />
+      <GradientSkyDome mode={mode} weather={weather} isNightMode={isNightMode} />
 
       {/* Offline Studio IBL Environment for creamy Pixar/Nintendo toybox highlights */}
       <Environment resolution={128} frames={1}>
@@ -197,8 +327,19 @@ export function SkyAndLights({ mode, isNightMode }: { mode: AppMode; isNightMode
       {/* Warm front fill so Fiore's skin & critter faces look bright and rosy */}
       <pointLight position={[0, 2.2, 4.4]} intensity={isNightMode ? 0.35 : 0.85} color="#FFF3E6" />
 
-      {/* Smiling Sun */}
+      {/* Smiling Sun (Tappable) */}
       <group ref={sunRef} position={[-3.9, 4.25, -7.2]}>
+        <mesh
+          onClick={(e: ThreeEvent<MouseEvent>) => {
+            e.stopPropagation();
+            setSunPop(1);
+            window.setTimeout(() => setSunPop(0), 900);
+            onTapProp?.('sun', [-3.4, 3.4, -5.2]);
+          }}
+        >
+          <sphereGeometry args={[1.25, 10, 10]} />
+          <meshBasicMaterial transparent opacity={0} depthWrite={false} />
+        </mesh>
         <mesh>
           <sphereGeometry args={[0.74, 22, 22]} />
           <meshBasicMaterial color="#FFE066" />
@@ -254,27 +395,54 @@ function PastelRainbow({ visible }: { visible: boolean }) {
   );
 }
 
-function PuffyCloud({ basePos, speed }: { basePos: [number, number, number]; speed: number }) {
+function PuffyCloud({
+  basePos,
+  speed,
+  isRain,
+  onTap,
+}: {
+  basePos: [number, number, number];
+  speed: number;
+  isRain: boolean;
+  onTap?: () => void;
+}) {
   const ref = useRef<THREE.Group>(null);
+  const bounceUntilRef = useRef(0);
+
   useFrame((state) => {
     if (!ref.current) return;
     const t = state.clock.elapsedTime;
+    const isBouncing = t < bounceUntilRef.current;
     ref.current.position.x = basePos[0] + Math.sin(t * speed + basePos[2]) * 0.85;
-    ref.current.position.y = basePos[1] + Math.cos(t * speed * 1.3) * 0.08;
+    ref.current.position.y =
+      basePos[1] + Math.cos(t * speed * 1.3) * 0.08 + (isBouncing ? Math.abs(Math.sin(t * 14)) * 0.22 : 0);
+    ref.current.scale.setScalar(isBouncing ? 1.15 : 1);
   });
+
+  const col = isRain ? '#E2ECF7' : '#FFFFFF';
   return (
     <group ref={ref} position={basePos}>
+      <mesh
+        onClick={(e: ThreeEvent<MouseEvent>) => {
+          e.stopPropagation();
+          bounceUntilRef.current = performance.now() / 1000 + 0.85;
+          onTap?.();
+        }}
+      >
+        <sphereGeometry args={[0.95, 10, 10]} />
+        <meshBasicMaterial transparent opacity={0} depthWrite={false} />
+      </mesh>
       <mesh position={[0, 0, 0]}>
         <sphereGeometry args={[0.5, 14, 14]} />
-        <meshStandardMaterial color="#FFFFFF" roughness={0.88} />
+        <meshStandardMaterial color={col} roughness={0.88} />
       </mesh>
       <mesh position={[-0.42, -0.08, 0]}>
         <sphereGeometry args={[0.36, 14, 14]} />
-        <meshStandardMaterial color="#FFFFFF" roughness={0.88} />
+        <meshStandardMaterial color={col} roughness={0.88} />
       </mesh>
       <mesh position={[0.44, -0.06, 0]}>
         <sphereGeometry args={[0.38, 14, 14]} />
-        <meshStandardMaterial color="#FFFFFF" roughness={0.88} />
+        <meshStandardMaterial color={col} roughness={0.88} />
       </mesh>
     </group>
   );
@@ -285,33 +453,49 @@ function FlutterButterfly({
   radius,
   speed,
   color,
+  onTap,
 }: {
   center: [number, number, number];
   radius: number;
   speed: number;
   color: string;
+  onTap?: () => void;
 }) {
   const groupRef = useRef<THREE.Group>(null);
   const wL = useRef<THREE.Mesh>(null);
   const wR = useRef<THREE.Mesh>(null);
+  const spinUntilRef = useRef(0);
 
   useFrame((state) => {
-    const t = state.clock.elapsedTime * speed;
+    const rawT = state.clock.elapsedTime;
+    const active = rawT < spinUntilRef.current;
+    const t = rawT * (active ? speed * 2.4 : speed);
     if (groupRef.current) {
       groupRef.current.position.set(
         center[0] + Math.cos(t) * radius,
-        center[1] + Math.sin(t * 2.2) * 0.16,
+        center[1] + Math.sin(t * 2.2) * 0.16 + (active ? 0.2 : 0),
         center[2] + Math.sin(t) * radius
       );
       groupRef.current.rotation.y = -t;
+      groupRef.current.scale.setScalar(active ? 1.35 : 1);
     }
-    const flap = Math.sin(state.clock.elapsedTime * 14) * 0.75;
+    const flap = Math.sin(rawT * 14) * 0.75;
     if (wL.current) wL.current.rotation.y = flap;
     if (wR.current) wR.current.rotation.y = -flap;
   });
 
   return (
     <group ref={groupRef}>
+      <mesh
+        onClick={(e: ThreeEvent<MouseEvent>) => {
+          e.stopPropagation();
+          spinUntilRef.current = performance.now() / 1000 + 0.9;
+          onTap?.();
+        }}
+      >
+        <sphereGeometry args={[0.34, 8, 8]} />
+        <meshBasicMaterial transparent opacity={0} depthWrite={false} />
+      </mesh>
       <mesh>
         <capsuleGeometry args={[0.018, 0.08, 4, 6]} />
         <meshStandardMaterial color="#2D2838" />
@@ -328,24 +512,55 @@ function FlutterButterfly({
   );
 }
 
-function StorybookTree({ position, scale = 1 }: { position: [number, number, number]; scale?: number }) {
+function StorybookTree({
+  position,
+  scale = 1,
+  isSnow = false,
+  onTap,
+}: {
+  position: [number, number, number];
+  scale?: number;
+  isSnow?: boolean;
+  onTap?: () => void;
+}) {
+  const ref = useRef<THREE.Group>(null);
+  const wobbleUntilRef = useRef(0);
+
+  useFrame((state) => {
+    if (!ref.current) return;
+    const t = state.clock.elapsedTime;
+    const active = t < wobbleUntilRef.current;
+    ref.current.rotation.z = active ? Math.sin(t * 22) * 0.12 : 0;
+  });
+
   return (
-    <group position={position} scale={scale}>
+    <group ref={ref} position={position} scale={scale}>
+      <mesh
+        position={[0, 0.95, 0]}
+        onClick={(e: ThreeEvent<MouseEvent>) => {
+          e.stopPropagation();
+          wobbleUntilRef.current = performance.now() / 1000 + 0.85;
+          onTap?.();
+        }}
+      >
+        <sphereGeometry args={[0.72, 10, 10]} />
+        <meshBasicMaterial transparent opacity={0} depthWrite={false} />
+      </mesh>
       <mesh castShadow position={[0, 0.42, 0]}>
         <cylinderGeometry args={[0.12, 0.18, 0.85, 12]} />
         <meshStandardMaterial color="#A96E47" roughness={0.82} />
       </mesh>
       <mesh castShadow position={[0, 1.05, 0]}>
         <sphereGeometry args={[0.52, 16, 14]} />
-        <meshStandardMaterial color="#58BA63" roughness={0.72} />
+        <meshStandardMaterial color={isSnow ? '#CFECE0' : '#58BA63'} roughness={0.72} />
       </mesh>
       <mesh castShadow position={[-0.28, 0.88, 0.14]}>
         <sphereGeometry args={[0.34, 14, 12]} />
-        <meshStandardMaterial color="#68C872" roughness={0.72} />
+        <meshStandardMaterial color={isSnow ? '#DEF3EC' : '#68C872'} roughness={0.72} />
       </mesh>
       <mesh castShadow position={[0.28, 0.9, -0.1]}>
         <sphereGeometry args={[0.32, 14, 12]} />
-        <meshStandardMaterial color="#4CAE58" roughness={0.72} />
+        <meshStandardMaterial color={isSnow ? '#C2E3D6' : '#4CAE58'} roughness={0.72} />
       </mesh>
       {[
         [-0.22, 0.96, 0.42],
@@ -448,12 +663,15 @@ function DinoEgg({ cracked, onTap }: { cracked: boolean; onTap?: () => void }) {
 
 export function DioramaStage({
   mode,
+  weather,
   isNightMode,
   eggCracked,
   onTapEgg,
   onTapIsland,
+  onTapProp,
 }: DioramaStageProps) {
   const isDinoTheme = mode === 'dinos';
+  const isSnow = weather === 'snow' && !isNightMode;
   const puffRef = useRef<THREE.Group>(null);
   const zzzRef = useRef<THREE.Group>(null);
 
@@ -501,36 +719,66 @@ export function DioramaStage({
       ].map(([hx, hy, hz, r, col], idx) => (
         <mesh key={idx} position={[hx as number, hy as number, hz as number]} scale={[1.35, 0.65, 1]}>
           <sphereGeometry args={[r as number, 20, 14]} />
-          <meshStandardMaterial color={col as string} roughness={0.92} />
+          <meshStandardMaterial color={isSnow ? '#E3F3FF' : (col as string)} roughness={0.92} />
         </mesh>
       ))}
 
-      <PastelRainbow visible={!isNightMode} />
+      <PastelRainbow visible={!isNightMode && weather === 'sunny'} />
+
+      {!isNightMode && weather === 'rain' && <RainParticles />}
+      {!isNightMode && weather === 'snow' && <SnowParticles />}
 
       {/* Magic subtle sparkles floating around the island */}
-      {!isNightMode && (
+      {!isNightMode && weather === 'sunny' && (
         <Sparkles count={24} scale={[7, 3.2, 5]} size={2.2} speed={0.35} opacity={0.45} color="#FFF7AE" />
       )}
 
-      {/* Fluttering Butterflies */}
-      {!isNightMode && mode !== 'vehicles' && (
+      {/* Fluttering Butterflies (tappable) */}
+      {!isNightMode && weather === 'sunny' && mode !== 'vehicles' && (
         <>
-          <FlutterButterfly center={[-1.9, 1.35, 0.4]} radius={0.75} speed={0.85} color="#FF7EB6" />
-          <FlutterButterfly center={[1.8, 1.55, -0.4]} radius={0.85} speed={-0.75} color="#FFE066" />
+          <FlutterButterfly
+            center={[-1.9, 1.35, 0.4]}
+            radius={0.75}
+            speed={0.85}
+            color="#FF7EB6"
+            onTap={() => onTapProp?.('butterfly', [-1.9, 1.35, 0.4])}
+          />
+          <FlutterButterfly
+            center={[1.8, 1.55, -0.4]}
+            radius={0.85}
+            speed={-0.75}
+            color="#FFE066"
+            onTap={() => onTapProp?.('butterfly', [1.8, 1.55, -0.4])}
+          />
         </>
       )}
 
-      {/* Floating Clouds */}
-      <PuffyCloud basePos={[-4.5, 3.7, -5.8]} speed={0.22} />
-      <PuffyCloud basePos={[4.1, 4.0, -6.2]} speed={0.18} />
-      <PuffyCloud basePos={[0.2, 4.5, -7.2]} speed={0.15} />
+      {/* Floating Clouds (tappable) */}
+      <PuffyCloud
+        basePos={[-4.5, 3.7, -5.8]}
+        speed={0.22}
+        isRain={weather === 'rain'}
+        onTap={() => onTapProp?.('cloud', [-3.6, 3.1, -4.2])}
+      />
+      <PuffyCloud
+        basePos={[4.1, 4.0, -6.2]}
+        speed={0.18}
+        isRain={weather === 'rain'}
+        onTap={() => onTapProp?.('cloud', [3.2, 3.2, -4.5])}
+      />
+      <PuffyCloud
+        basePos={[0.2, 4.5, -7.2]}
+        speed={0.15}
+        isRain={weather === 'rain'}
+        onTap={() => onTapProp?.('cloud', [0.2, 3.5, -4.8])}
+      />
 
-      {/* Main Painted Grass Island */}
+      {/* Main Painted Grass Island (snow-tinted when snowing) */}
       <mesh receiveShadow position={[0, -0.18, 0]} onClick={handleIslandTap}>
         <cylinderGeometry args={[3.9, 3.7, 0.36, 54]} />
         <meshStandardMaterial
-          map={grassTex}
-          color={isDinoTheme ? '#86DC8E' : '#FFFFFF'}
+          map={isSnow ? null : grassTex}
+          color={isSnow ? '#EAF6FF' : isDinoTheme ? '#86DC8E' : '#FFFFFF'}
           roughness={0.86}
         />
       </mesh>
@@ -560,8 +808,18 @@ export function DioramaStage({
               </mesh>
             );
           })}
-          <StorybookTree position={[-3.05, 0, -1.35]} scale={0.78} />
-          <StorybookTree position={[3.05, 0, -1.4]} scale={0.78} />
+          <StorybookTree
+            position={[-3.05, 0, -1.35]}
+            scale={0.78}
+            isSnow={isSnow}
+            onTap={() => onTapProp?.('tree', [-3.05, 1.0, -1.35])}
+          />
+          <StorybookTree
+            position={[3.05, 0, -1.4]}
+            scale={0.78}
+            isSnow={isSnow}
+            onTap={() => onTapProp?.('tree', [3.05, 1.0, -1.4])}
+          />
         </group>
       )}
 
@@ -580,7 +838,7 @@ export function DioramaStage({
           <meshStandardMaterial color="#D8F5EC" roughness={0.82} />
         </mesh>
       )}
-      {(mode === 'shadow' || mode === 'abc' || mode === 'story') && (
+      {(mode === 'shadow' || mode === 'abc' || mode === 'story' || mode === 'compare') && (
         <mesh receiveShadow position={[0, 0.015, 0.1]}>
           <cylinderGeometry args={[2.35, 2.35, 0.03, 40]} />
           <meshStandardMaterial color="#F2ECFF" roughness={0.82} />
@@ -596,8 +854,18 @@ export function DioramaStage({
       {/* Meadow Scenery (Animals / Find / Count / Colors) */}
       {!isDinoTheme && mode !== 'vehicles' && (
         <group>
-          <StorybookTree position={[-2.95, 0, -1.6]} scale={0.95} />
-          <StorybookTree position={[2.95, 0, -1.65]} scale={0.88} />
+          <StorybookTree
+            position={[-2.95, 0, -1.6]}
+            scale={0.95}
+            isSnow={isSnow}
+            onTap={() => onTapProp?.('tree', [-2.95, 1.15, -1.6])}
+          />
+          <StorybookTree
+            position={[2.95, 0, -1.65]}
+            scale={0.88}
+            isSnow={isSnow}
+            onTap={() => onTapProp?.('tree', [2.95, 1.15, -1.65])}
+          />
 
           {/* Shimmering Blue Pond with Lily Pad */}
           <group position={[2.35, 0.015, 0.9]}>

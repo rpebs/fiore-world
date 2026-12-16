@@ -10,6 +10,7 @@ interface StoryStageProps {
   page: StoryPageDef;
   fioreMood: FioreMood;
   isNightMode: boolean;
+  holdingUmbrella?: boolean;
   onTapScene: () => void;
   onTapFiore: () => void;
 }
@@ -105,6 +106,7 @@ export function StoryStage({
   page,
   fioreMood,
   isNightMode,
+  holdingUmbrella = false,
   onTapScene,
   onTapFiore,
 }: StoryStageProps) {
@@ -121,6 +123,7 @@ export function StoryStage({
         position={[-1.45, 0, 0.25]}
         rotationY={0.34}
         mood={fioreDisplayMood === 'happy' ? (fioreMood === 'idle' ? 'happy' : fioreMood) : fioreDisplayMood}
+        holdingUmbrella={holdingUmbrella && !sleepy}
         onTap={onTapFiore}
       />
 

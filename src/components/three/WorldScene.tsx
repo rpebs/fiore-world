@@ -5,10 +5,12 @@ import * as THREE from 'three';
 import {
   AbcItem,
   AppMode,
+  BackgroundPropId,
   BurstEvent,
   CareAction,
   CareBuddyId,
   ColorShapeItem,
+  CompareRound,
   CountQuizRound,
   CritterAction,
   CritterDef,
@@ -21,6 +23,7 @@ import {
   TrafficLightState,
   TreatFlightEvent,
   VehicleDef,
+  WeatherMode,
 } from '../../types';
 import { FioreAvatar } from './FioreAvatar';
 import { CritterModel } from './Critters';
@@ -33,6 +36,7 @@ import { ShadowStage } from './ShadowStage';
 import { AbcStage } from './AbcStage';
 import { StoryStage } from './StoryStage';
 import { GardenStage } from './GardenStage';
+import { CompareStage } from './CompareStage';
 
 interface WorldSceneProps {
   mode: AppMode;
@@ -63,7 +67,10 @@ interface WorldSceneProps {
   activeSongKey: number | null;
   musicDancing: boolean;
   isNightMode: boolean;
+  weather: WeatherMode;
   eggCracked: boolean;
+  compareRound: CompareRound;
+  compareMatched: boolean;
   bursts: BurstEvent[];
   treats: TreatFlightEvent[];
   onTapFiore: () => void;
@@ -72,10 +79,12 @@ interface WorldSceneProps {
   onChangeTrafficLight: (state: TrafficLightState) => void;
   onTapCareBuddy: () => void;
   onTapShadowChoice: (critter: CritterDef, slotIndex: number) => void;
+  onTapCompareChoice: (side: 'left' | 'right') => void;
   onTapAbcLetter: () => void;
   onTapAbcAnimal: () => void;
   onTapStoryScene: () => void;
   onTapGardenItem: (item: GardenItemDef) => void;
+  onTapProp: (propId: BackgroundPropId, pos: [number, number, number]) => void;
   onTapBalloon: (item: ColorShapeItem, pos: [number, number, number]) => void;
   onTapXylophoneKey: (keyIndex: number, pos: [number, number, number], color: string) => void;
   onTapDrum: (isHigh: boolean, pos: [number, number, number]) => void;
@@ -111,16 +120,17 @@ function ResponsiveCameraRig({ mode }: { mode: AppMode }) {
           mode === 'care' ||
           mode === 'abc' ||
           mode === 'story' ||
-          mode === 'garden'
+          mode === 'garden' ||
+          mode === 'compare'
         ? 0.44
         : 0.62;
 
     if (isPortrait) {
-      z = mode === 'find' || mode === 'shadow' || mode === 'count' || mode === 'colors' ? 11.4 : 9.8;
+      z = mode === 'find' || mode === 'shadow' || mode === 'count' || mode === 'colors' || mode === 'compare' ? 11.4 : 9.8;
       y = 2.95;
       fov = 50;
     } else if (isSquareish) {
-      z = mode === 'find' || mode === 'shadow' || mode === 'count' || mode === 'colors' ? 7.8 : 7.0;
+      z = mode === 'find' || mode === 'shadow' || mode === 'count' || mode === 'colors' || mode === 'compare' ? 7.8 : 7.0;
       y = 2.45;
       fov = 45;
     } else if (aspect > 1.85) {
@@ -134,6 +144,8 @@ function ResponsiveCameraRig({ mode }: { mode: AppMode }) {
           ? 7.45
           : mode === 'garden'
           ? 7.2
+          : mode === 'compare'
+          ? 7.0
           : 6.45;
       y = mode === 'music' ? 2.55 : mode === 'count' ? 2.45 : 2.3;
       fov = 44;
@@ -148,6 +160,8 @@ function ResponsiveCameraRig({ mode }: { mode: AppMode }) {
           ? 7.0
           : mode === 'garden'
           ? 6.6
+          : mode === 'compare'
+          ? 6.45
           : 6.15;
       y = mode === 'music' ? 2.45 : mode === 'count' ? 2.35 : 2.2;
       fov = 43;
@@ -297,7 +311,10 @@ function SceneContent(
     activeSongKey,
     musicDancing,
     isNightMode,
+    weather,
     eggCracked,
+    compareRound,
+    compareMatched,
     bursts,
     treats,
     onTapFiore,
@@ -306,10 +323,12 @@ function SceneContent(
     onChangeTrafficLight,
     onTapCareBuddy,
     onTapShadowChoice,
+    onTapCompareChoice,
     onTapAbcLetter,
     onTapAbcAnimal,
     onTapStoryScene,
     onTapGardenItem,
+    onTapProp,
     onTapBalloon,
     onTapXylophoneKey,
     onTapDrum,
@@ -326,17 +345,25 @@ function SceneContent(
   ];
 
   const effectiveNight = isNightMode || (mode === 'story' && storyPage.isNight);
+  const holdingUmbrella = weather === 'rain' && !effectiveNight;
 
   return (
     <>
       <ResponsiveCameraRig mode={mode} />
-      <SkyAndLights mode={mode} isNightMode={effectiveNight} />
+      <SkyAndLights
+        mode={mode}
+        isNightMode={effectiveNight}
+        weather={weather}
+        onTapProp={onTapProp}
+      />
 
       <DioramaStage
         mode={mode}
         isNightMode={effectiveNight}
+        weather={weather}
         eggCracked={eggCracked}
         onTapEgg={onTapEgg}
+        onTapProp={onTapProp}
       />
 
       {/* Animals / Dinos Showcase */}
@@ -346,6 +373,7 @@ function SceneContent(
             position={[-1.4, 0, 0.25]}
             rotationY={0.32}
             mood={isNightMode ? 'sleepy' : fioreMood}
+            holdingUmbrella={holdingUmbrella}
             onTap={onTapFiore}
           />
           <CritterModel
@@ -366,6 +394,7 @@ function SceneContent(
             position={[0, 0, -0.55]}
             rotationY={0}
             mood={isNightMode ? 'sleepy' : fioreMood}
+            holdingUmbrella={holdingUmbrella}
             onTap={onTapFiore}
           />
           <ColorBalloons
@@ -388,6 +417,7 @@ function SceneContent(
                 ? 'celebrate'
                 : fioreMood
             }
+            holdingUmbrella={holdingUmbrella}
             onTap={onTapFiore}
           />
           <VehicleTrack
@@ -411,8 +441,22 @@ function SceneContent(
           matched={shadowMatched}
           isNightMode={effectiveNight}
           fioreMood={fioreMood}
+          holdingUmbrella={holdingUmbrella}
           onTapFiore={onTapFiore}
           onTapChoice={onTapShadowChoice}
+        />
+      )}
+
+      {/* Big vs Small / Tall vs Short Comparison Game */}
+      {mode === 'compare' && (
+        <CompareStage
+          round={compareRound}
+          matched={compareMatched}
+          isNightMode={effectiveNight}
+          fioreMood={fioreMood}
+          holdingUmbrella={holdingUmbrella}
+          onTapFiore={onTapFiore}
+          onTapChoice={onTapCompareChoice}
         />
       )}
 
@@ -424,6 +468,7 @@ function SceneContent(
           critterAction={critterAction}
           fioreMood={fioreMood}
           isNightMode={effectiveNight}
+          holdingUmbrella={holdingUmbrella}
           onTapFiore={onTapFiore}
           onTapLetter={onTapAbcLetter}
           onTapAnimal={onTapAbcAnimal}
@@ -436,6 +481,7 @@ function SceneContent(
           page={storyPage}
           fioreMood={fioreMood}
           isNightMode={effectiveNight}
+          holdingUmbrella={holdingUmbrella}
           onTapScene={onTapStoryScene}
           onTapFiore={onTapFiore}
         />
@@ -448,6 +494,7 @@ function SceneContent(
           careAction={careAction}
           isNightMode={effectiveNight}
           fioreMood={fioreMood}
+          holdingUmbrella={holdingUmbrella}
           onTapFiore={onTapFiore}
           onTapBuddy={onTapCareBuddy}
         />
@@ -460,6 +507,7 @@ function SceneContent(
           basketItems={gardenBasket}
           fioreMood={fioreMood}
           isNightMode={effectiveNight}
+          holdingUmbrella={holdingUmbrella}
           onTapFiore={onTapFiore}
           onTapGardenItem={onTapGardenItem}
         />
@@ -472,6 +520,7 @@ function SceneContent(
             position={[-1.75, 0, -0.65]}
             rotationY={0.35}
             mood={isNightMode ? 'sleepy' : musicDancing ? 'dance' : fioreMood}
+            holdingUmbrella={holdingUmbrella}
             onTap={onTapFiore}
           />
           <CritterModel
@@ -503,6 +552,7 @@ function SceneContent(
             position={[-1.05, 0, -1.35]}
             rotationY={0.25}
             mood={isNightMode ? 'sleepy' : fioreMood}
+            holdingUmbrella={holdingUmbrella}
             onTap={onTapFiore}
           />
           {findChoices.map((critter, idx) => (
@@ -533,6 +583,7 @@ function SceneContent(
             position={[-2.05, 0, -0.75]}
             rotationY={0.4}
             mood={isNightMode ? 'sleepy' : fioreMood}
+            holdingUmbrella={holdingUmbrella}
             onTap={onTapFiore}
           />
           {Array.from({ length: countRound.targetCount }, (_, idx) => {

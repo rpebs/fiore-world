@@ -4,6 +4,7 @@ import {
   ColorShapeItem,
   CountQuizSubject,
   CritterDef,
+  CritterId,
   GardenItemDef,
   PassengerId,
   SongId,
@@ -702,4 +703,21 @@ export const PAINT_STAMPS: { id: StampId; labelId: string; labelEn: string; colo
   { id: 'dino', labelId: 'Dino', labelEn: 'Dino', color: '#76D484' },
   { id: 'flower', labelId: 'Bunga', labelEn: 'Flower', color: '#FF85B3' },
   { id: 'rainbow', labelId: 'Pelangi', labelEn: 'Rainbow', color: '#6EC4F8' },
+];
+
+export const COMPARE_SIZE_CRITTERS: CritterId[] = [
+  'elephant',
+  'trex',
+  'cat',
+  'duck',
+  'panda',
+  'lion',
+];
+
+export const COMPARE_HEIGHT_PAIRS: { tall: CritterId; short: CritterId }[] = [
+  { tall: 'brachiosaurus', short: 'duck' },
+  { tall: 'brachiosaurus', short: 'rabbit' },
+  { tall: 'brachiosaurus', short: 'ankylosaurus' },
+  { tall: 'trex', short: 'cat' },
+  { tall: 'brachiosaurus', short: 'cat' },
 ];

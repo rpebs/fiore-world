@@ -5,6 +5,8 @@ import {
   ANIMALS,
   CARE_BUDDIES,
   COLOR_ITEMS,
+  COMPARE_HEIGHT_PAIRS,
+  COMPARE_SIZE_CRITTERS,
   COUNT_QUIZ_SUBJECTS,
   DINOS,
   GARDEN_ITEMS,
@@ -18,12 +20,16 @@ import { soundEngine } from './audio/soundEngine';
 import {
   AbcItem,
   AppMode,
+  BackgroundPropId,
   BgmTheme,
   BurstEvent,
   CareAction,
   CareBuddyId,
   ColorId,
   ColorShapeItem,
+  CompareAttribute,
+  CompareFilter,
+  CompareRound,
   CountQuizRound,
   CritterAction,
   CritterDef,
@@ -41,6 +47,7 @@ import {
   TrafficLightState,
   TreatFlightEvent,
   VehicleDef,
+  WeatherMode,
 } from './types';
 import { WorldScene } from './components/three/WorldScene';
 import { HUD } from './components/ui/HUD';
@@ -56,6 +63,7 @@ const MODES: AppMode[] = [
   'count',
   'find',
   'shadow',
+  'compare',
   'abc',
   'garden',
   'paint',
@@ -147,6 +155,54 @@ function pickCountRound(max: 5 | 10, prevSubjectId?: string): CountQuizRound {
   return { subject, targetCount, choices };
 }
 
+function pickCompareRound(filter: CompareFilter, prevAttr?: CompareAttribute): CompareRound {
+  const useHeight =
+    filter === 'height' ? true : filter === 'size' ? false : Math.random() < 0.45;
+
+  if (useHeight) {
+    const pair = COMPARE_HEIGHT_PAIRS[Math.floor(Math.random() * COMPARE_HEIGHT_PAIRS.length)];
+    const attribute: CompareAttribute =
+      prevAttr === 'tall'
+        ? 'short'
+        : prevAttr === 'short'
+        ? 'tall'
+        : Math.random() < 0.5
+        ? 'tall'
+        : 'short';
+    const tallOnLeft = Math.random() < 0.5;
+    const tallScale = pair.tall === 'brachiosaurus' ? 1.05 : 1.02;
+    const shortScale = 0.72;
+    const left = tallOnLeft
+      ? { critterId: pair.tall, scale: tallScale }
+      : { critterId: pair.short, scale: shortScale };
+    const right = tallOnLeft
+      ? { critterId: pair.short, scale: shortScale }
+      : { critterId: pair.tall, scale: tallScale };
+    const correctSide =
+      attribute === 'tall' ? (tallOnLeft ? 'left' : 'right') : tallOnLeft ? 'right' : 'left';
+    return { attribute, left, right, correctSide };
+  }
+
+  const critterId =
+    COMPARE_SIZE_CRITTERS[Math.floor(Math.random() * COMPARE_SIZE_CRITTERS.length)];
+  const attribute: CompareAttribute =
+    prevAttr === 'big'
+      ? 'small'
+      : prevAttr === 'small'
+      ? 'big'
+      : Math.random() < 0.5
+      ? 'big'
+      : 'small';
+  const bigOnLeft = Math.random() < 0.5;
+  const bigScale = 1.28;
+  const smallScale = 0.52;
+  const left = { critterId, scale: bigOnLeft ? bigScale : smallScale };
+  const right = { critterId, scale: bigOnLeft ? smallScale : bigScale };
+  const correctSide =
+    attribute === 'big' ? (bigOnLeft ? 'left' : 'right') : bigOnLeft ? 'right' : 'left';
+  return { attribute, left, right, correctSide };
+}
+
 function requestAppFullscreen(): void {
   const el = document.documentElement as HTMLElement & {
     webkitRequestFullscreen?: () => Promise<void> | void;
@@ -176,7 +232,9 @@ function requestAppFullscreen(): void {
 
 export function App() {
   const [started, setStarted] = useState(false);
+  const [showHomeMap, setShowHomeMap] = useState(true);
   const [mode, setMode] = useState<AppMode>('animals');
+  const [weather, setWeather] = useState<WeatherMode>('sunny');
   const [language, setLanguage] = useState<LanguageMode>('id');
   const [soundEnabled, setSoundEnabled] = useState(true);
   const [bgmEnabled, setBgmEnabled] = useState(true);
@@ -199,6 +257,13 @@ export function App() {
   const [shadowMatched, setShadowMatched] = useState(false);
   const [shadowStars, setShadowStars] = useState(0);
   const [shadowSuccessText, setShadowSuccessText] = useState<string | null>(null);
+
+  // Compare (Besar/Kecil & Tinggi/Pendek) state
+  const [compareFilter, setCompareFilter] = useState<CompareFilter>('all');
+  const [compareRound, setCompareRound] = useState<CompareRound>(() => pickCompareRound('all'));
+  const [compareMatched, setCompareMatched] = useState(false);
+  const [compareStars, setCompareStars] = useState(0);
+  const [compareSuccessText, setCompareSuccessText] = useState<string | null>(null);
 
   // Alphabet A-Z state
   const [abcIndex, setAbcIndex] = useState(0);
@@ -421,19 +486,69 @@ export function App() {
     soundEngine.unlock();
     requestAppFullscreen();
     setStarted(true);
+    setShowHomeMap(true);
     soundEngine.startBgm('meadow');
     soundEngine.playCelebration();
     triggerFioreMood('celebrate', 1400);
     spawnBurst([-1.4, 1.3, 0.25], 'confetti');
     window.setTimeout(() => {
       soundEngine.playVoiceClip(
-        'welcome',
-        'Hai Fiore sayang! Yuk kita main sama hewan dan dinosaurus!',
-        'Hi sweet Fiore! Let us play with animals and dinosaurs!',
+        'home_welcome',
+        'Pilih pulau bermain yang Fiore suka ya!',
+        'Pick a play island you like, Fiore!',
         language
       );
     }, 280);
   }, [language, spawnBurst, triggerFioreMood]);
+
+  const handleCycleWeather = useCallback(() => {
+    setWeather((prev) => {
+      const next: WeatherMode = prev === 'sunny' ? 'rain' : prev === 'rain' ? 'snow' : 'sunny';
+      soundEngine.playWeatherSound(next);
+      soundEngine.playVoiceClip(
+        `weather_${next}`,
+        next === 'rain'
+          ? 'Tik tik tik! Hujan turun, Fiore buka payung ungu!'
+          : next === 'snow'
+          ? 'Brrr! Salju putih lembut turun di pulau Fiore!'
+          : 'Hari cerah berpelangi bersama matahari tersenyum!',
+        next === 'rain'
+          ? 'Pitter patter! Rain is falling, Fiore opened her umbrella!'
+          : next === 'snow'
+          ? 'Brrr! Soft white snowflakes are falling on Fiore island!'
+          : 'Sunny rainbow day with a smiling sun!',
+        language
+      );
+      return next;
+    });
+  }, [language]);
+
+  const handleTapProp = useCallback(
+    (propId: BackgroundPropId, pos: [number, number, number]) => {
+      if (isNightMode) return;
+      soundEngine.playPropPop();
+      triggerFioreMood('happy', 850);
+      spawnBurst(pos, 'stars', propId === 'sun' ? '#FFD93D' : '#FF85B3');
+      const phraseMap: Record<BackgroundPropId, { id: string; en: string }> = {
+        sun: { id: 'Hai matahari tersenyum cerah!', en: 'Hi bright smiling sun!' },
+        cloud: {
+          id: 'Awan empuk seperti kapas di langit!',
+          en: 'Fluffy cloud floating in the sky!',
+        },
+        tree: {
+          id: 'Pohon rindang bergoyang tertiup angin!',
+          en: 'The leafy tree sways in the breeze!',
+        },
+        butterfly: {
+          id: 'Kupu-kupu cantik terbang menari!',
+          en: 'Pretty butterfly fluttering by!',
+        },
+      };
+      const text = phraseMap[propId];
+      soundEngine.playVoiceClip(`prop_${propId}`, text.id, text.en, language);
+    },
+    [isNightMode, language, spawnBurst, triggerFioreMood]
+  );
 
   const handleTapFiore = useCallback(() => {
     if (isNightMode) return;
@@ -1146,6 +1261,130 @@ export function App() {
     ]
   );
 
+  // Compare (Besar/Kecil & Tinggi/Pendek) handlers
+  const speakComparePrompt = useCallback(
+    (attr: CompareAttribute) => {
+      const labelId =
+        attr === 'big'
+          ? 'besar'
+          : attr === 'small'
+          ? 'kecil'
+          : attr === 'tall'
+          ? 'tinggi'
+          : 'pendek';
+      const labelEn =
+        attr === 'big'
+          ? 'bigger'
+          : attr === 'small'
+          ? 'smaller'
+          : attr === 'tall'
+          ? 'taller'
+          : 'shorter';
+      soundEngine.playVoiceClip(
+        `compare_ask_${attr}`,
+        `Fiore, coba cari yang lebih ${labelId}!`,
+        `Fiore, find the ${labelEn} one!`,
+        language
+      );
+    },
+    [language]
+  );
+
+  const handleChangeCompareFilter = useCallback(
+    (filter: CompareFilter) => {
+      soundEngine.playUiPop();
+      setCompareFilter(filter);
+      const next = pickCompareRound(filter);
+      setCompareRound(next);
+      setCompareMatched(false);
+      setCompareSuccessText(null);
+      speakComparePrompt(next.attribute);
+    },
+    [speakComparePrompt]
+  );
+
+  const handleNextCompareRound = useCallback(() => {
+    if (roundTimerRef.current) window.clearTimeout(roundTimerRef.current);
+    soundEngine.playUiPop();
+    const next = pickCompareRound(compareFilter, compareRound.attribute);
+    setCompareRound(next);
+    setCompareMatched(false);
+    setCompareSuccessText(null);
+    speakComparePrompt(next.attribute);
+  }, [compareFilter, compareRound.attribute, speakComparePrompt]);
+
+  const handleTapCompareChoice = useCallback(
+    (side: 'left' | 'right') => {
+      if (isNightMode || compareMatched) return;
+      const x = side === 'left' ? -1.35 : 1.35;
+      const attr = compareRound.attribute;
+      const labelId =
+        attr === 'big'
+          ? 'besar'
+          : attr === 'small'
+          ? 'kecil'
+          : attr === 'tall'
+          ? 'tinggi'
+          : 'pendek';
+      const labelEn =
+        attr === 'big'
+          ? 'bigger'
+          : attr === 'small'
+          ? 'smaller'
+          : attr === 'tall'
+          ? 'taller'
+          : 'shorter';
+
+      if (side === compareRound.correctSide) {
+        soundEngine.playCelebration();
+        setCompareMatched(true);
+        setCompareStars((s) => s + 1);
+        setCompareSuccessText(
+          language === 'en'
+            ? `Yay! The ${labelEn} one!`
+            : `Pintar! Itu yang lebih ${labelId}!`
+        );
+        triggerFioreMood('celebrate', 1500);
+        spawnBurst([x, 1.05, 0.55], 'confetti', '#EC4899');
+        soundEngine.playVoiceClip(
+          `compare_win_${attr}`,
+          `Yey! Pintar sekali Fiore! Itu yang lebih ${labelId}!`,
+          `Yay! Great job Fiore! That is the ${labelEn} one!`,
+          language
+        );
+
+        if (roundTimerRef.current) window.clearTimeout(roundTimerRef.current);
+        roundTimerRef.current = window.setTimeout(() => {
+          const next = pickCompareRound(compareFilter, compareRound.attribute);
+          setCompareRound(next);
+          setCompareMatched(false);
+          setCompareSuccessText(null);
+          speakComparePrompt(next.attribute);
+        }, 1900);
+      } else {
+        soundEngine.playSoftTryAgain();
+        spawnBurst([x, 0.85, 0.55], 'stars', '#F472B6');
+        soundEngine.playVoiceClip(
+          `compare_wrong_${attr}`,
+          `Hehe, yuk lihat lagi mana yang lebih ${labelId}!`,
+          `Hehe, look again for the ${labelEn} one!`,
+          language
+        );
+      }
+    },
+    [
+      compareFilter,
+      compareMatched,
+      compareRound.attribute,
+      compareRound.correctSide,
+      isNightMode,
+      language,
+      spawnBurst,
+      speakComparePrompt,
+      triggerFioreMood,
+    ]
+  );
+
   // ABC Handlers
   const handleTapAbcLetter = useCallback(() => {
     if (isNightMode) return;
@@ -1464,10 +1703,11 @@ export function App() {
   }, [language]);
 
   const handleSelectMode = useCallback(
-    (nextMode: AppMode) => {
-      if (nextMode === mode) return;
+    (nextMode: AppMode, forceEnter = false) => {
+      if (nextMode === mode && !forceEnter) return;
       soundEngine.playUiPop();
       stopSongPlayback();
+      setShowHomeMap(false);
       setMode(nextMode);
       setCritterAction('idle');
 
@@ -1514,6 +1754,12 @@ export function App() {
           'Let us match the animal and dino shadows, Fiore!',
           language
         );
+      } else if (nextMode === 'compare') {
+        const nextRound = pickCompareRound(compareFilter);
+        setCompareRound(nextRound);
+        setCompareMatched(false);
+        setCompareSuccessText(null);
+        speakComparePrompt(nextRound.attribute);
       } else if (nextMode === 'abc') {
         setAbcPickerOpen(false);
         speakAbcItem(ABC_ITEMS[abcIndex % ABC_ITEMS.length]);
@@ -1552,6 +1798,7 @@ export function App() {
       abcIndex,
       activeStoryPage,
       animalIndex,
+      compareFilter,
       countMax,
       dinoIndex,
       findFilter,
@@ -1559,6 +1806,7 @@ export function App() {
       mode,
       shadowFilter,
       speakAbcItem,
+      speakComparePrompt,
       speakCountQuestion,
       speakCritter,
       speakFindPrompt,
@@ -1568,6 +1816,18 @@ export function App() {
       vehicleIndex,
     ]
   );
+
+  const handleOpenHomeMap = useCallback(() => {
+    soundEngine.playUiPop();
+    stopSongPlayback();
+    setShowHomeMap(true);
+    soundEngine.playVoiceClip(
+      'home_welcome',
+      'Pilih pulau bermain yang Fiore suka ya!',
+      'Pick a play island you like, Fiore!',
+      language
+    );
+  }, [language, stopSongPlayback]);
 
   const handleReplayVoice = useCallback(() => {
     if (mode === 'animals' || mode === 'dinos') handleTapActiveCritter();
@@ -1598,6 +1858,8 @@ export function App() {
         'Let us match the animal and dino shadows, Fiore!',
         language
       );
+    } else if (mode === 'compare') {
+      speakComparePrompt(compareRound.attribute);
     } else if (mode === 'abc') {
       speakAbcItem(activeAbcItem);
     } else if (mode === 'story') {
@@ -1701,7 +1963,7 @@ export function App() {
 
   // MSI Claw built-in gamepad & keyboard support
   useGamepadAndKeys({
-    enabled: started && !isNightMode,
+    enabled: started && !showHomeMap && !isNightMode,
     mode,
     onPrev: handlePrevItem,
     onNext: handleNextItem,
@@ -1714,6 +1976,7 @@ export function App() {
       else if (mode === 'abc') handleTapAbcLetter();
       else if (mode === 'story') handleTapStoryScene();
       else if (mode === 'shadow') handleReplayVoice();
+      else if (mode === 'compare') speakComparePrompt(compareRound.attribute);
       else if (mode === 'care') handleCareAction('bath');
       else if (mode === 'garden') handleHarvestAllGarden();
       else if (mode === 'paint') handleSelectPaintTool('rainbow');
@@ -1743,10 +2006,16 @@ export function App() {
         if (choice) handleTapShadowChoice(choice, slot);
         return;
       }
+      if (mode === 'compare') {
+        handleTapCompareChoice(slot === 0 ? 'left' : 'right');
+        return;
+      }
       const choice = findRound.choices[slot];
       if (choice) handleTapFindChoice(choice, slot);
     },
   });
+
+  const totalStars = findStars + countStars + shadowStars + compareStars + gardenStars;
 
   return (
     <main className={`app-shell ${isNightMode ? 'night-theme' : ''}`}>
@@ -1779,7 +2048,10 @@ export function App() {
         activeSongKey={activeSongKey}
         musicDancing={musicDancing}
         isNightMode={isNightMode}
+        weather={weather}
         eggCracked={eggCracked}
+        compareRound={compareRound}
+        compareMatched={compareMatched}
         bursts={bursts}
         treats={treats}
         onTapFiore={handleTapFiore}
@@ -1788,10 +2060,12 @@ export function App() {
         onChangeTrafficLight={handleChangeTrafficLight}
         onTapCareBuddy={handleTapCareBuddy}
         onTapShadowChoice={handleTapShadowChoice}
+        onTapCompareChoice={handleTapCompareChoice}
         onTapAbcLetter={handleTapAbcLetter}
         onTapAbcAnimal={handleTapAbcAnimal}
         onTapStoryScene={handleTapStoryScene}
         onTapGardenItem={handleTapGardenItem}
+        onTapProp={handleTapProp}
         onTapBalloon={handleTapBalloon}
         onTapXylophoneKey={handleTapXylophoneKey}
         onTapDrum={handleTapDrum}
@@ -1804,7 +2078,7 @@ export function App() {
       />
 
       <PaintCanvas
-        active={started && !isNightMode && mode === 'paint'}
+        active={started && !showHomeMap && !isNightMode && mode === 'paint'}
         tool={paintTool}
         color={paintColor}
         stampId={paintStamp}
@@ -1816,7 +2090,10 @@ export function App() {
 
       <HUD
         started={started}
+        showHomeMap={showHomeMap}
         mode={mode}
+        weather={weather}
+        totalStars={totalStars}
         language={language}
         soundEnabled={soundEnabled}
         bgmEnabled={bgmEnabled}
@@ -1830,6 +2107,10 @@ export function App() {
         shadowFilter={shadowFilter}
         shadowStars={shadowStars}
         shadowSuccessText={shadowSuccessText}
+        compareAttribute={compareRound.attribute}
+        compareFilter={compareFilter}
+        compareStars={compareStars}
+        compareSuccessText={compareSuccessText}
         abcItem={activeAbcItem}
         abcIndex={abcIndex}
         abcPickerOpen={abcPickerOpen}
@@ -1861,7 +2142,10 @@ export function App() {
         countStars={countStars}
         countSuccessText={countSuccessText}
         onStartApp={handleStartApp}
+        onOpenHomeMap={handleOpenHomeMap}
+        onSelectModeFromMap={(m) => handleSelectMode(m, true)}
         onSelectMode={handleSelectMode}
+        onCycleWeather={handleCycleWeather}
         onPrevItem={handlePrevItem}
         onNextItem={handleNextItem}
         onReplayVoice={handleReplayVoice}
@@ -1873,6 +2157,8 @@ export function App() {
         onCyclePassenger={handleCyclePassenger}
         onChangeShadowFilter={handleChangeShadowFilter}
         onNextShadowRound={handleNextShadowRound}
+        onChangeCompareFilter={handleChangeCompareFilter}
+        onNextCompareRound={handleNextCompareRound}
         onToggleAbcPicker={() => setAbcPickerOpen((p) => !p)}
         onSelectAbcIndex={handleSelectAbcIndex}
         onRandomAbc={handleRandomAbc}

@@ -11,6 +11,7 @@ interface CareStageProps {
   careAction: CareAction;
   isNightMode: boolean;
   fioreMood: FioreMood;
+  holdingUmbrella?: boolean;
   onTapFiore: () => void;
   onTapBuddy: () => void;
 }
@@ -177,6 +178,7 @@ export function CareStage({
   careAction,
   isNightMode,
   fioreMood,
+  holdingUmbrella = false,
   onTapFiore,
   onTapBuddy,
 }: CareStageProps) {
@@ -205,6 +207,7 @@ export function CareStage({
         position={[-1.5, 0, 0.25]}
         rotationY={0.34}
         mood={resolvedFioreMood}
+        holdingUmbrella={holdingUmbrella}
         onTap={onTapFiore}
       />
 

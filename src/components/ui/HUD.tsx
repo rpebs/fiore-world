@@ -6,12 +6,14 @@ import {
   Car,
   ChevronLeft,
   ChevronRight,
+  CloudRain,
   Droplets,
   Footprints,
   Grid,
   HandHeart,
   Hash,
   Heart,
+  Home,
   Moon,
   Music,
   Paintbrush,
@@ -19,13 +21,16 @@ import {
   PawPrint,
   Puzzle,
   RotateCcw,
+  Scale,
   Search,
   Shuffle,
   Smartphone,
+  Snowflake,
   Sparkles,
   Sprout,
   Stamp,
   Star,
+  Sun,
   Trash2,
   Type,
   Users,
@@ -38,6 +43,8 @@ import {
   CareAction,
   CareBuddyId,
   ColorShapeItem,
+  CompareAttribute,
+  CompareFilter,
   CountQuizRound,
   CritterDef,
   FindFilter,
@@ -51,6 +58,7 @@ import {
   StoryPageDef,
   TrafficLightState,
   VehicleDef,
+  WeatherMode,
 } from '../../types';
 import {
   ABC_ITEMS,
@@ -62,11 +70,15 @@ import {
   PASSENGER_OPTIONS,
   STORY_BOOKS,
 } from '../../data/critters';
+import { HomeMap } from './HomeMap';
 import { ParentGate } from './ParentGate';
 
 interface HUDProps {
   started: boolean;
+  showHomeMap: boolean;
   mode: AppMode;
+  weather: WeatherMode;
+  totalStars: number;
   language: LanguageMode;
   soundEnabled: boolean;
   bgmEnabled: boolean;
@@ -80,6 +92,10 @@ interface HUDProps {
   shadowFilter: FindFilter;
   shadowStars: number;
   shadowSuccessText: string | null;
+  compareAttribute: CompareAttribute;
+  compareFilter: CompareFilter;
+  compareStars: number;
+  compareSuccessText: string | null;
   abcItem: AbcItem;
   abcIndex: number;
   abcPickerOpen: boolean;
@@ -111,7 +127,10 @@ interface HUDProps {
   countStars: number;
   countSuccessText: string | null;
   onStartApp: () => void;
+  onOpenHomeMap: () => void;
+  onSelectModeFromMap: (mode: AppMode) => void;
   onSelectMode: (mode: AppMode) => void;
+  onCycleWeather: () => void;
   onPrevItem: () => void;
   onNextItem: () => void;
   onReplayVoice: () => void;
@@ -123,6 +142,8 @@ interface HUDProps {
   onCyclePassenger: () => void;
   onChangeShadowFilter: (filter: FindFilter) => void;
   onNextShadowRound: () => void;
+  onChangeCompareFilter: (filter: CompareFilter) => void;
+  onNextCompareRound: () => void;
   onToggleAbcPicker: () => void;
   onSelectAbcIndex: (index: number) => void;
   onRandomAbc: () => void;
@@ -153,7 +174,10 @@ interface HUDProps {
 
 export function HUD({
   started,
+  showHomeMap,
   mode,
+  weather,
+  totalStars,
   language,
   soundEnabled,
   bgmEnabled,
@@ -167,6 +191,10 @@ export function HUD({
   shadowFilter,
   shadowStars,
   shadowSuccessText,
+  compareAttribute,
+  compareFilter,
+  compareStars,
+  compareSuccessText,
   abcItem,
   abcIndex,
   abcPickerOpen,
@@ -198,7 +226,10 @@ export function HUD({
   countStars,
   countSuccessText,
   onStartApp,
+  onOpenHomeMap,
+  onSelectModeFromMap,
   onSelectMode,
+  onCycleWeather,
   onPrevItem,
   onNextItem,
   onReplayVoice,
@@ -210,6 +241,8 @@ export function HUD({
   onCyclePassenger,
   onChangeShadowFilter,
   onNextShadowRound,
+  onChangeCompareFilter,
+  onNextCompareRound,
   onToggleAbcPicker,
   onSelectAbcIndex,
   onRandomAbc,
@@ -275,6 +308,23 @@ export function HUD({
 
   const activeCareBuddy = CARE_BUDDIES.find((b) => b.id === careBuddyId);
   const targetGardenObj = GARDEN_ITEMS.find((g) => g.id === targetGardenId);
+  const WeatherIcon = weather === 'rain' ? CloudRain : weather === 'snow' ? Snowflake : Sun;
+  const comparePromptText =
+    compareAttribute === 'big'
+      ? language === 'en'
+        ? 'Which is Bigger?'
+        : 'Mana lebih Besar?'
+      : compareAttribute === 'small'
+      ? language === 'en'
+        ? 'Which is Smaller?'
+        : 'Mana lebih Kecil?'
+      : compareAttribute === 'tall'
+      ? language === 'en'
+        ? 'Which is Taller?'
+        : 'Mana lebih Tinggi?'
+      : language === 'en'
+      ? 'Which is Shorter?'
+      : 'Mana lebih Pendek?';
 
   return (
     <>
@@ -311,11 +361,44 @@ export function HUD({
         </div>
       )}
 
+      {/* Island Home Map */}
+      {started && showHomeMap && (
+        <HomeMap
+          activeMode={mode}
+          language={language}
+          weather={weather}
+          totalStars={totalStars}
+          soundEnabled={soundEnabled}
+          bgmEnabled={bgmEnabled}
+          sleepMinutes={sleepMinutes}
+          sleepRemainingSec={sleepRemainingSec}
+          isNightMode={isNightMode}
+          onSelectWorld={onSelectModeFromMap}
+          onCycleWeather={onCycleWeather}
+          onToggleBgm={onToggleBgm}
+          onChangeLanguage={onChangeLanguage}
+          onToggleSound={onToggleSound}
+          onChangeSleepMinutes={onChangeSleepMinutes}
+          onToggleNightMode={onToggleNightMode}
+        />
+      )}
+
       {/* Main Toddler HUD */}
-      {started && (
+      {started && !showHomeMap && (
         <div className="hud-layer">
           <header className="hud-top">
             <div className="hud-top-left">
+              <button
+                type="button"
+                className="home-btn"
+                onClick={onOpenHomeMap}
+                aria-label={language === 'en' ? 'Island Map' : 'Peta Pulau'}
+                title={language === 'en' ? 'Island Map' : 'Peta Pulau'}
+              >
+                <Home size={19} strokeWidth={2.4} />
+                <span>{language === 'en' ? 'Map' : 'Peta'}</span>
+              </button>
+
               {(mode === 'animals' || mode === 'dinos') && (
                 <button
                   type="button"
@@ -519,6 +602,50 @@ export function HUD({
                 </div>
               )}
 
+              {mode === 'compare' && (
+                <div className="top-inline-group">
+                  <button
+                    type="button"
+                    className={`name-pill find-pill ${compareSuccessText ? 'celebrate' : ''}`}
+                    onClick={onReplayVoice}
+                  >
+                    <Volume2 size={20} className="pill-speaker" />
+                    <span>{compareSuccessText || comparePromptText}</span>
+                  </button>
+                  <div className="filter-pills">
+                    {(
+                      [
+                        { id: 'all', label: 'Semua' },
+                        { id: 'size', label: 'Besar-Kecil' },
+                        { id: 'height', label: 'Tinggi-Pendek' },
+                      ] as const
+                    ).map((f) => (
+                      <button
+                        key={f.id}
+                        type="button"
+                        className={`mini-pill-btn ${compareFilter === f.id ? 'active' : ''}`}
+                        onClick={() => onChangeCompareFilter(f.id)}
+                      >
+                        {f.label}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="star-streak-pill" title="Bintang Besar-Kecil">
+                    <Star size={16} fill="#FFD93D" color="#E5A910" />
+                    <span>{compareStars}</span>
+                  </div>
+                  <button
+                    type="button"
+                    className="mini-pill-btn"
+                    onClick={onNextCompareRound}
+                    aria-label="Soal bandingkan baru"
+                  >
+                    <RotateCcw size={15} />
+                    <span>Baru</span>
+                  </button>
+                </div>
+              )}
+
               {mode === 'abc' && (
                 <div className="top-inline-group">
                   <button type="button" className="name-pill" onClick={onReplayVoice}>
@@ -664,6 +791,17 @@ export function HUD({
             </div>
 
             <div className="hud-top-right">
+              <button
+                type="button"
+                className={`weather-toggle-btn weather-${weather}`}
+                onClick={onCycleWeather}
+                aria-label={language === 'en' ? 'Change weather' : 'Ganti cuaca'}
+                title={
+                  weather === 'rain' ? 'Hujan' : weather === 'snow' ? 'Salju' : 'Cerah'
+                }
+              >
+                <WeatherIcon size={18} strokeWidth={2.4} />
+              </button>
               <button
                 type="button"
                 className={`bgm-toggle-btn ${bgmEnabled ? 'active' : ''}`}
@@ -1031,6 +1169,14 @@ export function HUD({
               >
                 <Puzzle size={18} />
                 <span>Bayangan</span>
+              </button>
+              <button
+                type="button"
+                className={`mode-btn mode-compare ${mode === 'compare' ? 'active' : ''}`}
+                onClick={() => onSelectMode('compare')}
+              >
+                <Scale size={18} />
+                <span>Besar/Kecil</span>
               </button>
               <button
                 type="button"

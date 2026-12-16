@@ -11,6 +11,7 @@ interface ShadowStageProps {
   matched: boolean;
   isNightMode: boolean;
   fioreMood: FioreMood;
+  holdingUmbrella?: boolean;
   onTapFiore: () => void;
   onTapChoice: (critter: CritterDef, slotIndex: number) => void;
 }
@@ -27,6 +28,7 @@ export function ShadowStage({
   matched,
   isNightMode,
   fioreMood,
+  holdingUmbrella = false,
   onTapFiore,
   onTapChoice,
 }: ShadowStageProps) {
@@ -46,6 +48,7 @@ export function ShadowStage({
         position={[-2.42, 0, -0.55]}
         rotationY={0.48}
         mood={isNightMode ? 'sleepy' : matched ? 'celebrate' : fioreMood}
+        holdingUmbrella={holdingUmbrella}
         onTap={onTapFiore}
       />
 

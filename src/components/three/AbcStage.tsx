@@ -12,6 +12,7 @@ interface AbcStageProps {
   critterAction: CritterAction;
   fioreMood: FioreMood;
   isNightMode: boolean;
+  holdingUmbrella?: boolean;
   onTapFiore: () => void;
   onTapLetter: () => void;
   onTapAnimal: () => void;
@@ -540,6 +541,7 @@ export function AbcStage({
   critterAction,
   fioreMood,
   isNightMode,
+  holdingUmbrella = false,
   onTapFiore,
   onTapLetter,
   onTapAnimal,
@@ -550,6 +552,7 @@ export function AbcStage({
         position={[-1.88, 0, 0.22]}
         rotationY={0.38}
         mood={isNightMode ? 'sleepy' : letterBounce ? 'celebrate' : fioreMood}
+        holdingUmbrella={holdingUmbrella}
         onTap={onTapFiore}
       />
 

@@ -107,6 +107,16 @@ PHRASES_ID: dict[str, str] = {
     "paint_stamp": "Ayo tempel stempel lucu di kertas!",
     "paint_clear": "Kertas sudah bersih kembali! Ayo lukis lagi!",
     "paint_save": "Yey! Lukisan Fiore sudah tersimpan!",
+
+    # Weather, Living Props & Home Map
+    "weather_sunny": "Hari cerah berpelangi bersama matahari tersenyum!",
+    "weather_rain": "Tik tik tik! Hujan turun, Fiore buka payung ungu!",
+    "weather_snow": "Brrr! Salju putih lembut turun di pulau Fiore!",
+    "prop_sun": "Hai matahari tersenyum cerah!",
+    "prop_cloud": "Awan empuk seperti kapas di langit!",
+    "prop_tree": "Pohon rindang bergoyang tertiup angin!",
+    "prop_butterfly": "Kupu-kupu cantik terbang menari!",
+    "home_welcome": "Pilih pulau bermain yang Fiore suka ya!",
 }
 
 PHRASES_EN: dict[str, str] = {
@@ -205,6 +215,16 @@ PHRASES_EN: dict[str, str] = {
     "paint_stamp": "Tap the paper to place cute stamps!",
     "paint_clear": "All clean! Let us paint a new picture!",
     "paint_save": "Yay! Fiore painting is saved!",
+
+    # Weather, Living Props & Home Map
+    "weather_sunny": "Sunny rainbow day with a smiling sun!",
+    "weather_rain": "Pitter patter! Rain is falling, Fiore opened her umbrella!",
+    "weather_snow": "Brrr! Soft white snowflakes are falling on Fiore island!",
+    "prop_sun": "Hi bright smiling sun!",
+    "prop_cloud": "Fluffy cloud floating in the sky!",
+    "prop_tree": "The leafy tree sways in the breeze!",
+    "prop_butterfly": "Pretty butterfly fluttering by!",
+    "home_welcome": "Pick a play island you like, Fiore!",
 }
 
 CRITTERS = [
@@ -313,6 +333,22 @@ for gid, g_id, g_en, d_id, d_en in GARDEN:
     PHRASES_EN[f"find_garden_{gid}"] = f"Fiore, pick the {g_en}!"
     PHRASES_EN[f"praise_garden_{gid}"] = f"Yay, great job Fiore! You picked {g_en}!"
     PHRASES_EN[f"wrong_garden_{gid}"] = f"Hehe, that is {g_en}!"
+
+COMPARE_ATTRS = [
+    ("big", "Besar", "Big"),
+    ("small", "Kecil", "Small"),
+    ("tall", "Tinggi", "Tall"),
+    ("short", "Pendek", "Short"),
+]
+
+for aid, a_id, a_en in COMPARE_ATTRS:
+    PHRASES_ID[f"compare_ask_{aid}"] = f"Fiore, coba cari yang lebih {a_id}!"
+    PHRASES_ID[f"compare_win_{aid}"] = f"Yey! Pintar sekali Fiore! Itu yang lebih {a_id}!"
+    PHRASES_ID[f"compare_wrong_{aid}"] = f"Hehe, yuk lihat lagi mana yang lebih {a_id}!"
+
+    PHRASES_EN[f"compare_ask_{aid}"] = f"Fiore, find the {a_en.lower()} one!"
+    PHRASES_EN[f"compare_win_{aid}"] = f"Yay! Great job Fiore! That is the {a_en.lower()} one!"
+    PHRASES_EN[f"compare_wrong_{aid}"] = f"Hehe, look again for the {a_en.lower()} one!"
 
 
 async def synth_one(sem: asyncio.Semaphore, voice: str, rate: str, pitch: str, text: str, dest: Path) -> None:

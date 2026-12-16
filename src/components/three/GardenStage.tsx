@@ -11,6 +11,7 @@ interface GardenStageProps {
   basketItems: GardenItemId[];
   fioreMood: FioreMood;
   isNightMode: boolean;
+  holdingUmbrella?: boolean;
   onTapFiore: () => void;
   onTapGardenItem: (item: GardenItemDef) => void;
 }
@@ -172,6 +173,7 @@ export function GardenStage({
   basketItems,
   fioreMood,
   isNightMode,
+  holdingUmbrella = false,
   onTapFiore,
   onTapGardenItem,
 }: GardenStageProps) {
@@ -183,6 +185,7 @@ export function GardenStage({
         position={[-1.95, 0, 0.3]}
         rotationY={0.4}
         mood={isNightMode ? 'sleepy' : fioreMood}
+        holdingUmbrella={holdingUmbrella}
         onTap={onTapFiore}
       />
 

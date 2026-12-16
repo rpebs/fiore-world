@@ -25,7 +25,8 @@ export function useGamepadAndKeys(actions: GamepadActions): void {
 
       if (e.key === 'ArrowLeft') {
         e.preventDefault();
-        if (a.mode === 'find' || a.mode === 'count' || a.mode === 'shadow') a.onSelectFindSlot(0);
+        if (a.mode === 'find' || a.mode === 'count' || a.mode === 'shadow' || a.mode === 'compare')
+          a.onSelectFindSlot(0);
         else a.onPrev();
       } else if (e.key === 'ArrowUp') {
         if (a.mode === 'find' || a.mode === 'count' || a.mode === 'shadow') {
@@ -34,7 +35,8 @@ export function useGamepadAndKeys(actions: GamepadActions): void {
         }
       } else if (e.key === 'ArrowRight') {
         e.preventDefault();
-        if (a.mode === 'find' || a.mode === 'count' || a.mode === 'shadow') a.onSelectFindSlot(2);
+        if (a.mode === 'compare') a.onSelectFindSlot(1);
+        else if (a.mode === 'find' || a.mode === 'count' || a.mode === 'shadow') a.onSelectFindSlot(2);
         else a.onNext();
       } else if (e.key === ' ' || e.key === 'Enter') {
         if ((e.target as HTMLElement)?.tagName === 'BUTTON') return;
@@ -44,9 +46,15 @@ export function useGamepadAndKeys(actions: GamepadActions): void {
         a.onFeed();
       } else if (e.key.toLowerCase() === 'h') {
         a.onWaveFiore();
-      } else if (e.key === '1' && (a.mode === 'find' || a.mode === 'count' || a.mode === 'shadow')) {
+      } else if (
+        e.key === '1' &&
+        (a.mode === 'find' || a.mode === 'count' || a.mode === 'shadow' || a.mode === 'compare')
+      ) {
         a.onSelectFindSlot(0);
-      } else if (e.key === '2' && (a.mode === 'find' || a.mode === 'count' || a.mode === 'shadow')) {
+      } else if (
+        e.key === '2' &&
+        (a.mode === 'find' || a.mode === 'count' || a.mode === 'shadow' || a.mode === 'compare')
+      ) {
         a.onSelectFindSlot(1);
       } else if (e.key === '3' && (a.mode === 'find' || a.mode === 'count' || a.mode === 'shadow')) {
         a.onSelectFindSlot(2);
@@ -88,14 +96,17 @@ export function useGamepadAndKeys(actions: GamepadActions): void {
           if (edge(5)) a.onNextMode();
 
           if (edge(14)) {
-            if (a.mode === 'find' || a.mode === 'count' || a.mode === 'shadow') a.onSelectFindSlot(0);
+            if (a.mode === 'find' || a.mode === 'count' || a.mode === 'shadow' || a.mode === 'compare')
+              a.onSelectFindSlot(0);
             else a.onPrev();
           }
           if (edge(12) && (a.mode === 'find' || a.mode === 'count' || a.mode === 'shadow')) {
             a.onSelectFindSlot(1);
           }
           if (edge(15)) {
-            if (a.mode === 'find' || a.mode === 'count' || a.mode === 'shadow') a.onSelectFindSlot(2);
+            if (a.mode === 'compare') a.onSelectFindSlot(1);
+            else if (a.mode === 'find' || a.mode === 'count' || a.mode === 'shadow')
+              a.onSelectFindSlot(2);
             else a.onNext();
           }
 
@@ -103,10 +114,13 @@ export function useGamepadAndKeys(actions: GamepadActions): void {
           const dir = ax < -0.58 ? -1 : ax > 0.58 ? 1 : 0;
           if (dir !== 0 && dir !== prevAxisDir) {
             if (dir < 0) {
-              if (a.mode === 'find' || a.mode === 'count' || a.mode === 'shadow') a.onSelectFindSlot(0);
+              if (a.mode === 'find' || a.mode === 'count' || a.mode === 'shadow' || a.mode === 'compare')
+                a.onSelectFindSlot(0);
               else a.onPrev();
             } else {
-              if (a.mode === 'find' || a.mode === 'count' || a.mode === 'shadow') a.onSelectFindSlot(2);
+              if (a.mode === 'compare') a.onSelectFindSlot(1);
+              else if (a.mode === 'find' || a.mode === 'count' || a.mode === 'shadow')
+                a.onSelectFindSlot(2);
               else a.onNext();
             }
           }

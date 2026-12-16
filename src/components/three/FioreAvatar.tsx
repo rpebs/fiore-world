@@ -7,6 +7,7 @@ interface FioreAvatarProps {
   position?: [number, number, number];
   rotationY?: number;
   mood: FioreMood;
+  holdingUmbrella?: boolean;
   onTap?: () => void;
 }
 
@@ -44,6 +45,7 @@ export function FioreAvatar({
   position = [-1.45, 0, 0.25],
   rotationY = 0.3,
   mood,
+  holdingUmbrella = false,
   onTap,
 }: FioreAvatarProps) {
   const rootRef = useRef<THREE.Group>(null);
@@ -168,9 +170,14 @@ export function FioreAvatar({
       head.rotation.x = Math.sin(t * 1.1) * 0.03;
 
       leftArm.rotation.z = 0.36 + Math.sin(t * 2.2) * 0.07;
-      rightArm.rotation.z = -0.36 - Math.sin(t * 2.2) * 0.07;
+      rightArm.rotation.z = holdingUmbrella ? -2.25 : -0.36 - Math.sin(t * 2.2) * 0.07;
       leftArm.rotation.x = 0;
-      rightArm.rotation.x = 0;
+      rightArm.rotation.x = holdingUmbrella ? -0.22 : 0;
+    }
+
+    if (holdingUmbrella && mood !== 'idle') {
+      rightArm.rotation.z = -2.25;
+      rightArm.rotation.x = -0.22;
     }
 
     const blinkCycle = t % 4.0;
@@ -354,6 +361,32 @@ export function FioreAvatar({
             sheenColor="#FFF0E5"
           />
         </mesh>
+
+        {/* Cute Lavender Umbrella when raining */}
+        {holdingUmbrella && (
+          <group position={[0.1, -0.24, 0.02]} rotation={[0.18, 0, 2.25]}>
+            {/* Wooden/cream umbrella shaft */}
+            <mesh position={[0, 0.44, 0]}>
+              <cylinderGeometry args={[0.015, 0.015, 0.88, 10]} />
+              <meshStandardMaterial color="#FFFDF8" roughness={0.4} />
+            </mesh>
+            {/* Rounded glossy purple umbrella canopy */}
+            <mesh castShadow position={[0, 0.72, 0]} scale={[1.05, 0.56, 1.05]}>
+              <sphereGeometry args={[0.46, 20, 14, 0, Math.PI * 2, 0, Math.PI * 0.52]} />
+              <meshPhysicalMaterial
+                color="#8E7BE0"
+                roughness={0.22}
+                clearcoat={0.85}
+                side={THREE.DoubleSide}
+              />
+            </mesh>
+            {/* Top pearl ferrule */}
+            <mesh position={[0, 0.99, 0]}>
+              <sphereGeometry args={[0.032, 10, 10]} />
+              <meshPhysicalMaterial color="#FFE066" roughness={0.2} clearcoat={0.9} />
+            </mesh>
+          </group>
+        )}
       </group>
 
       {/* Neck */}

@@ -7,6 +7,7 @@ export type AppMode =
   | 'count'
   | 'find'
   | 'shadow'
+  | 'compare'
   | 'abc'
   | 'garden'
   | 'paint'
@@ -210,4 +211,19 @@ export interface TreatFlightEvent {
   from: [number, number, number];
   to: [number, number, number];
   treatType: TreatType;
+}
+
+export type WeatherMode = 'sunny' | 'rain' | 'snow';
+
+export type BackgroundPropId = 'sun' | 'cloud' | 'tree' | 'butterfly';
+
+export type CompareAttribute = 'big' | 'small' | 'tall' | 'short';
+
+export type CompareFilter = 'all' | 'size' | 'height';
+
+export interface CompareRound {
+  attribute: CompareAttribute;
+  left: { critterId: CritterId; scale: number };
+  right: { critterId: CritterId; scale: number };
+  correctSide: 'left' | 'right';
 }
