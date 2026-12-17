@@ -7,8 +7,12 @@ import {
   AppMode,
   BackgroundPropId,
   BurstEvent,
+  CareAccessoryId,
   CareAction,
   CareBuddyId,
+  CareIdleTrick,
+  CareNeedId,
+  CareTouchZone,
   ColorShapeItem,
   CompareRound,
   CountQuizRound,
@@ -19,6 +23,7 @@ import {
   GardenItemDef,
   GardenItemId,
   PassengerId,
+  StoryCameraShot,
   StoryPageDef,
   TrafficLightState,
   TreatFlightEvent,
@@ -50,6 +55,18 @@ interface WorldSceneProps {
   fioreMood: FioreMood;
   careBuddyId: CareBuddyId;
   careAction: CareAction;
+  careNeed: CareNeedId | null;
+  careAccessory: CareAccessoryId;
+  careDirtyLevel: number;
+  careBrushProgress: number;
+  careYarnBounceSeq: number;
+  careSleepLampOn: boolean;
+  careHappyReaction: boolean;
+  careTailBoost: number;
+  careEarTwitch: number;
+  careCelebrating: boolean;
+  careIdleTrick: CareIdleTrick;
+  careWetShaking: boolean;
   findChoices: CritterDef[];
   highlightedCritterId: CritterId | null;
   shadowChoices: CritterDef[];
@@ -77,12 +94,19 @@ interface WorldSceneProps {
   onTapActiveCritter: () => void;
   onTapVehicle: () => void;
   onChangeTrafficLight: (state: TrafficLightState) => void;
-  onTapCareBuddy: () => void;
+  onTapCareBuddyZone: (zone: CareTouchZone, pos: [number, number, number]) => void;
+  onStrokeCareBuddy: (pos: [number, number, number]) => void;
+  onPopCareBathBubble: (pos: [number, number, number]) => void;
+  onTapCareRubberDuck: (pos: [number, number, number]) => void;
+  onScrubCareToothbrush: (pos: [number, number, number]) => void;
+  onTapCareYarnBall: (pos: [number, number, number]) => void;
+  onToggleCareSleepLamp: (pos: [number, number, number]) => void;
+  onTapCareThoughtBubble: (need: CareNeedId) => void;
   onTapShadowChoice: (critter: CritterDef, slotIndex: number) => void;
   onTapCompareChoice: (side: 'left' | 'right') => void;
   onTapAbcLetter: () => void;
   onTapAbcAnimal: () => void;
-  onTapStoryScene: () => void;
+  onTapStoryScene: (pos?: [number, number, number], critterId?: CritterId) => void;
   onTapGardenItem: (item: GardenItemDef) => void;
   onTapProp: (propId: BackgroundPropId, pos: [number, number, number]) => void;
   onTapBalloon: (item: ColorShapeItem, pos: [number, number, number]) => void;
@@ -96,20 +120,28 @@ interface WorldSceneProps {
   onSwipeNext: () => void;
 }
 
-function ResponsiveCameraRig({ mode }: { mode: AppMode }) {
+function ResponsiveCameraRig({
+  mode,
+  storyCameraShot = 'center',
+}: {
+  mode: AppMode;
+  storyCameraShot?: StoryCameraShot;
+}) {
   const { camera, size } = useThree();
   const targetPos = useRef(new THREE.Vector3(0, 2.25, 6.4));
   const lookAtTarget = useRef(new THREE.Vector3(0, 0.72, 0));
 
-  useFrame((_, delta) => {
+  useFrame((state, delta) => {
     const aspect = size.width / Math.max(1, size.height);
     const isPortrait = aspect < 0.88;
     const isSquareish = aspect >= 0.88 && aspect < 1.25;
 
     let z = 6.35;
     let y = 2.25;
+    let x = 0;
     let fov = 44;
-    const lookY =
+    let lookX = 0;
+    let lookY =
       mode === 'count'
         ? 0.34
         : mode === 'shadow'
@@ -167,12 +199,37 @@ function ResponsiveCameraRig({ mode }: { mode: AppMode }) {
       fov = 43;
     }
 
-    targetPos.current.set(0, y, z);
-    camera.position.lerp(targetPos.current, Math.min(1, delta * 5));
-    lookAtTarget.current.y = THREE.MathUtils.lerp(lookAtTarget.current.y, lookY, Math.min(1, delta * 5));
+    if (mode === 'story') {
+      lookY += 0.16;
+      z += 0.25;
+      const t = state.clock.elapsedTime;
+      const drift = Math.sin(t * 0.35) * 0.1;
+      if (storyCameraShot === 'wide') {
+        z += 0.55;
+        x += drift;
+      } else if (storyCameraShot === 'closeup') {
+        z -= 0.72;
+        x += 0.22 + drift * 0.5;
+        lookX = 0.2;
+        lookY += 0.14;
+      } else if (storyCameraShot === 'cozy') {
+        z -= 0.62;
+        y -= 0.15;
+        x += drift * 0.4;
+        lookY -= 0.04;
+      } else {
+        x += drift * 0.6;
+      }
+    }
+
+    const camSpeed = mode === 'story' ? 2.4 : 5;
+    targetPos.current.set(x, y, z);
+    camera.position.lerp(targetPos.current, Math.min(1, delta * camSpeed));
+    lookAtTarget.current.x = THREE.MathUtils.lerp(lookAtTarget.current.x, lookX, Math.min(1, delta * camSpeed));
+    lookAtTarget.current.y = THREE.MathUtils.lerp(lookAtTarget.current.y, lookY, Math.min(1, delta * camSpeed));
 
     if (camera instanceof THREE.PerspectiveCamera && Math.abs(camera.fov - fov) > 0.1) {
-      camera.fov = THREE.MathUtils.lerp(camera.fov, fov, Math.min(1, delta * 5));
+      camera.fov = THREE.MathUtils.lerp(camera.fov, fov, Math.min(1, delta * camSpeed));
       camera.updateProjectionMatrix();
     }
 
@@ -294,6 +351,18 @@ function SceneContent(
     fioreMood,
     careBuddyId,
     careAction,
+    careNeed,
+    careAccessory,
+    careDirtyLevel,
+    careBrushProgress,
+    careYarnBounceSeq,
+    careSleepLampOn,
+    careHappyReaction,
+    careTailBoost,
+    careEarTwitch,
+    careCelebrating,
+    careIdleTrick,
+    careWetShaking,
     findChoices,
     highlightedCritterId,
     shadowChoices,
@@ -321,7 +390,14 @@ function SceneContent(
     onTapActiveCritter,
     onTapVehicle,
     onChangeTrafficLight,
-    onTapCareBuddy,
+    onTapCareBuddyZone,
+    onStrokeCareBuddy,
+    onPopCareBathBubble,
+    onTapCareRubberDuck,
+    onScrubCareToothbrush,
+    onTapCareYarnBall,
+    onToggleCareSleepLamp,
+    onTapCareThoughtBubble,
     onTapShadowChoice,
     onTapCompareChoice,
     onTapAbcLetter,
@@ -349,11 +425,15 @@ function SceneContent(
 
   return (
     <>
-      <ResponsiveCameraRig mode={mode} />
+      <ResponsiveCameraRig
+        mode={mode}
+        storyCameraShot={mode === 'story' ? storyPage.cameraShot : undefined}
+      />
       <SkyAndLights
         mode={mode}
         isNightMode={effectiveNight}
         weather={weather}
+        storyMood={mode === 'story' ? storyPage.mood : null}
         onTapProp={onTapProp}
       />
 
@@ -495,8 +575,27 @@ function SceneContent(
           isNightMode={effectiveNight}
           fioreMood={fioreMood}
           holdingUmbrella={holdingUmbrella}
+          careNeed={careNeed}
+          careAccessory={careAccessory}
+          careDirtyLevel={careDirtyLevel}
+          brushProgress={careBrushProgress}
+          yarnBounceSeq={careYarnBounceSeq}
+          sleepLampOn={careSleepLampOn}
+          happyReaction={careHappyReaction}
+          tailBoost={careTailBoost}
+          earTwitch={careEarTwitch}
+          celebrating={careCelebrating}
+          idleTrick={careIdleTrick}
+          wetShaking={careWetShaking}
           onTapFiore={onTapFiore}
-          onTapBuddy={onTapCareBuddy}
+          onTapBuddyZone={onTapCareBuddyZone}
+          onStrokeBuddy={onStrokeCareBuddy}
+          onPopBathBubble={onPopCareBathBubble}
+          onTapRubberDuck={onTapCareRubberDuck}
+          onScrubToothbrush={onScrubCareToothbrush}
+          onTapYarnBall={onTapCareYarnBall}
+          onToggleSleepLamp={onToggleCareSleepLamp}
+          onTapThoughtBubble={onTapCareThoughtBubble}
         />
       )}
 

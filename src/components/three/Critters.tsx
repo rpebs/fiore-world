@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { ThreeEvent, useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
-import { CritterAction, CritterId } from '../../types';
+import { CareAccessoryId, CareIdleTrick, CritterAction, CritterId } from '../../types';
 
 interface CritterModelProps {
   critterId: CritterId;
@@ -11,6 +11,14 @@ interface CritterModelProps {
   action?: CritterAction;
   highlight?: boolean;
   silhouette?: boolean;
+  happy?: boolean;
+  tailBoost?: number;
+  earTwitch?: number;
+  accessory?: CareAccessoryId;
+  dirtySpots?: number;
+  idleTrick?: CareIdleTrick;
+  wetShake?: boolean;
+  disableDefaultHitbox?: boolean;
   onTap?: () => void;
 }
 
@@ -39,6 +47,7 @@ function CartoonEyes({
   y = 0.06,
   z = 0.31,
   sleepy = false,
+  happy = false,
   eyeSize = 0.055,
   blushColor = '#FF99AD',
   showBlush = true,
@@ -47,38 +56,70 @@ function CartoonEyes({
   y?: number;
   z?: number;
   sleepy?: boolean;
+  happy?: boolean;
   eyeSize?: number;
   blushColor?: string;
   showBlush?: boolean;
 }) {
+  const blinkRefL = useRef<THREE.Group>(null);
+  const blinkRefR = useRef<THREE.Group>(null);
+  const blinkOffset = useMemo(() => Math.abs(xOffset * 17) % 1.4, [xOffset]);
+
+  useFrame((state, delta) => {
+    if (happy) return;
+    const dt = Math.min(delta, 0.05);
+    const cycle = (state.clock.elapsedTime + blinkOffset) % 3.6;
+    const targetY = sleepy ? 0.14 : cycle > 3.46 ? 0.14 : 1;
+    const alpha = 1 - Math.exp(-20 * dt);
+    if (blinkRefL.current) {
+      blinkRefL.current.scale.y = THREE.MathUtils.lerp(blinkRefL.current.scale.y, targetY, alpha);
+    }
+    if (blinkRefR.current) {
+      blinkRefR.current.scale.y = THREE.MathUtils.lerp(blinkRefR.current.scale.y, targetY, alpha);
+    }
+  });
+
   return (
     <>
       {([-xOffset, xOffset] as const).map((x, i) => (
         <group key={i}>
-          <group position={[x, y, z]} scale={[1, sleepy ? 0.14 : 1, 1]}>
-            {/* White sclera */}
-            <mesh position={[0, 0, -0.008]} scale={[1.18, 1.2, 0.5]}>
-              <sphereGeometry args={[eyeSize, 14, 14]} />
-              <meshStandardMaterial color="#FFFFFF" roughness={0.22} />
-            </mesh>
-            {/* Glossy dark iris */}
-            <mesh scale={[0.96, 1.04, 0.72]}>
-              <sphereGeometry args={[eyeSize * 0.88, 14, 14]} />
-              <meshPhysicalMaterial color="#1F191C" roughness={0.12} clearcoat={1} />
-            </mesh>
-            {!sleepy && (
-              <>
-                <mesh position={[-eyeSize * 0.25, eyeSize * 0.28, eyeSize * 0.65]}>
-                  <sphereGeometry args={[eyeSize * 0.3, 8, 8]} />
-                  <meshBasicMaterial color="#FFFFFF" />
-                </mesh>
-                <mesh position={[eyeSize * 0.22, -eyeSize * 0.22, eyeSize * 0.65]}>
-                  <sphereGeometry args={[eyeSize * 0.16, 8, 8]} />
-                  <meshBasicMaterial color="#FFFFFF" />
-                </mesh>
-              </>
-            )}
-          </group>
+          {happy && !sleepy ? (
+            <group position={[x, y - eyeSize * 0.18, z + 0.015]}>
+              <mesh rotation={[0, 0, 0]}>
+                <torusGeometry args={[eyeSize * 0.9, eyeSize * 0.24, 8, 14, Math.PI]} />
+                <meshStandardMaterial color="#1F191C" roughness={0.3} />
+              </mesh>
+            </group>
+          ) : (
+            <group
+              ref={i === 0 ? blinkRefL : blinkRefR}
+              position={[x, y, z]}
+              scale={[1, sleepy ? 0.14 : 1, 1]}
+            >
+              {/* White sclera */}
+              <mesh position={[0, 0, -0.008]} scale={[1.18, 1.2, 0.5]}>
+                <sphereGeometry args={[eyeSize, 14, 14]} />
+                <meshStandardMaterial color="#FFFFFF" roughness={0.22} />
+              </mesh>
+              {/* Glossy dark iris */}
+              <mesh scale={[0.96, 1.04, 0.72]}>
+                <sphereGeometry args={[eyeSize * 0.88, 14, 14]} />
+                <meshPhysicalMaterial color="#1F191C" roughness={0.12} clearcoat={1} />
+              </mesh>
+              {!sleepy && (
+                <>
+                  <mesh position={[-eyeSize * 0.25, eyeSize * 0.28, eyeSize * 0.65]}>
+                    <sphereGeometry args={[eyeSize * 0.3, 8, 8]} />
+                    <meshBasicMaterial color="#FFFFFF" />
+                  </mesh>
+                  <mesh position={[eyeSize * 0.22, -eyeSize * 0.22, eyeSize * 0.65]}>
+                    <sphereGeometry args={[eyeSize * 0.16, 8, 8]} />
+                    <meshBasicMaterial color="#FFFFFF" />
+                  </mesh>
+                </>
+              )}
+            </group>
+          )}
 
           {showBlush && (
             <mesh
@@ -86,7 +127,12 @@ function CartoonEyes({
               scale={[1.25, 0.75, 0.35]}
             >
               <sphereGeometry args={[eyeSize * 0.85, 10, 10]} />
-              <meshStandardMaterial color={blushColor} transparent opacity={0.62} roughness={0.8} />
+              <meshStandardMaterial
+                color={blushColor}
+                transparent
+                opacity={happy ? 0.8 : 0.62}
+                roughness={0.8}
+              />
             </mesh>
           )}
         </group>
@@ -95,7 +141,186 @@ function CartoonEyes({
   );
 }
 
-function CatMesh({ sleepy, tex }: { sleepy: boolean; tex: THREE.CanvasTexture }) {
+function CatMesh({
+  sleepy,
+  happy = false,
+  tex,
+  tailBoost = 0,
+  earTwitch = 0,
+  idleTrick = 'none',
+  wetShake = false,
+}: {
+  sleepy: boolean;
+  happy?: boolean;
+  tex: THREE.CanvasTexture;
+  tailBoost?: number;
+  earTwitch?: number;
+  idleTrick?: CareIdleTrick;
+  wetShake?: boolean;
+}) {
+  const tailRef = useRef<THREE.Mesh>(null);
+  const headRef = useRef<THREE.Group>(null);
+  const earLRef = useRef<THREE.Group>(null);
+  const earRRef = useRef<THREE.Group>(null);
+  const pawLRef = useRef<THREE.Mesh>(null);
+  const pawRRef = useRef<THREE.Mesh>(null);
+  const bellRef = useRef<THREE.Mesh>(null);
+  const yawnMouthRef = useRef<THREE.Mesh>(null);
+  const tailBoostUntil = useRef(0);
+  const earTwitchUntil = useRef(0);
+  const prevTrickRef = useRef<CareIdleTrick>('none');
+  const trickStartRef = useRef(0);
+  const prevShakeRef = useRef(false);
+  const shakeStartRef = useRef(0);
+
+  useEffect(() => {
+    if (tailBoost > 0) tailBoostUntil.current = performance.now() + 1400;
+  }, [tailBoost]);
+
+  useEffect(() => {
+    if (earTwitch > 0) earTwitchUntil.current = performance.now() + 550;
+  }, [earTwitch]);
+
+  useFrame((state, delta) => {
+    const t = state.clock.elapsedTime;
+    const dt = Math.min(delta, 0.05);
+    const now = performance.now();
+    const boosted = happy || now < tailBoostUntil.current;
+    const twitching = now < earTwitchUntil.current;
+
+    if (prevTrickRef.current !== idleTrick) {
+      prevTrickRef.current = idleTrick;
+      trickStartRef.current = t;
+    }
+    if (prevShakeRef.current !== wetShake) {
+      prevShakeRef.current = wetShake;
+      shakeStartRef.current = t;
+    }
+
+    const damp = 1 - Math.exp(-12 * dt);
+    const dampFast = 1 - Math.exp(-24 * dt);
+
+    let headTargetX = 0;
+    let headTargetY = 0;
+    let headTargetZ = happy && !sleepy ? Math.sin(t * 4.5) * 0.09 : sleepy ? 0.08 : 0;
+    let headTargetPosY = 0.89;
+    let tailTargetRotX = 0.5;
+    let tailTargetRotY = 0.3;
+    let tailTargetRotZ = -0.5;
+    let earTargetL = 0.32;
+    let earTargetR = -0.32;
+    let pawLTarget: [number, number, number] = [-0.18, 0.1, 0.22];
+    let pawRTarget: [number, number, number] = [0.18, 0.1, 0.22];
+    let yawnScale = 0;
+    let bellX = boosted ? Math.sin(t * 24) * 0.025 : 0;
+
+    if (wetShake) {
+      const elapsed = Math.max(0, t - shakeStartRef.current);
+      const p = Math.min(1, elapsed / 1.35);
+      const env = Math.sin(p * Math.PI);
+      headTargetY = Math.sin(elapsed * 42 - 0.55) * 0.46 * env;
+      headTargetZ = Math.sin(elapsed * 38 - 0.5) * 0.26 * env;
+      earTargetL = 0.32 + Math.sin(elapsed * 44 - 0.8) * 0.34 * env;
+      earTargetR = -0.32 + Math.sin(elapsed * 44 - 0.8) * 0.34 * env;
+      tailTargetRotZ = -0.5 + Math.sin(elapsed * 36 - 0.7) * 0.45 * env;
+      bellX = Math.sin(elapsed * 36) * 0.04 * env;
+    } else if (idleTrick === 'stretch') {
+      const p = Math.min(1, Math.max(0, t - trickStartRef.current) / 2.4);
+      const env = Math.sin(p * Math.PI);
+      pawLTarget = [-0.18, 0.1 - 0.02 * env, 0.22 + 0.14 * env];
+      pawRTarget = [0.18, 0.1 - 0.02 * env, 0.22 + 0.14 * env];
+      headTargetPosY = 0.89 - 0.06 * env;
+      headTargetX = 0.16 * env;
+      tailTargetRotX = 0.5 - 0.34 * env;
+      tailTargetRotZ = -0.5 + Math.sin(t * 4) * 0.24 * env;
+    } else if (idleTrick === 'yawn') {
+      const p = Math.min(1, Math.max(0, t - trickStartRef.current) / 2.4);
+      const env = Math.sin(p * Math.PI);
+      headTargetX = -0.22 * env;
+      headTargetZ = 0.06 * env;
+      yawnScale = env;
+      tailTargetRotZ = -0.5 + Math.sin(t * 1.4) * 0.08;
+    } else if (idleTrick === 'curious') {
+      const p = Math.min(1, Math.max(0, t - trickStartRef.current) / 2.2);
+      const tilt =
+        p < 0.65
+          ? Math.sin((p / 0.65) * Math.PI) * 0.35
+          : -Math.sin(((p - 0.65) / 0.35) * Math.PI) * 0.16;
+      headTargetZ = tilt;
+      headTargetY = Math.sin(p * Math.PI) * 0.1;
+      earTargetL = 0.32 - Math.abs(tilt) * 0.24;
+      earTargetR = -0.32 + Math.abs(tilt) * 0.24;
+      tailTargetRotZ = -0.5 + Math.sin(t * 5.2) * 0.24;
+    } else if (idleTrick === 'groom') {
+      const p = Math.min(1, Math.max(0, t - trickStartRef.current) / 2.3);
+      const env = Math.sin(p * Math.PI);
+      const wipe = Math.sin(p * Math.PI * 2);
+      pawRTarget = [
+        0.18 - 0.04 * env,
+        0.1 + 0.5 * env + Math.abs(wipe) * 0.08 * env,
+        0.22 + 0.18 * env,
+      ];
+      headTargetX = 0.18 * env;
+      headTargetZ = -0.18 * env + wipe * 0.06 * env;
+      tailTargetRotZ = -0.5 + Math.sin(t * 3.2) * 0.18;
+    } else {
+      const freq = sleepy ? 0.9 : boosted ? 9.5 : 2.6;
+      const amp = sleepy ? 0.06 : boosted ? 0.38 : 0.16;
+      tailTargetRotZ = -0.5 + Math.sin(t * freq) * amp;
+      tailTargetRotY = 0.3 + Math.cos(t * freq * 0.5) * (amp * 0.4);
+    }
+
+    if (twitching && !wetShake) {
+      const twitch = Math.sin(t * 38) * 0.22;
+      earTargetL += twitch;
+      earTargetR -= twitch * 0.85;
+    }
+
+    const headAlpha = wetShake ? dampFast : damp;
+    if (tailRef.current) {
+      tailRef.current.rotation.x = THREE.MathUtils.lerp(tailRef.current.rotation.x, tailTargetRotX, headAlpha);
+      tailRef.current.rotation.y = THREE.MathUtils.lerp(tailRef.current.rotation.y, tailTargetRotY, headAlpha);
+      tailRef.current.rotation.z = THREE.MathUtils.lerp(tailRef.current.rotation.z, tailTargetRotZ, headAlpha);
+    }
+
+    if (headRef.current) {
+      headRef.current.position.y = THREE.MathUtils.lerp(headRef.current.position.y, headTargetPosY, headAlpha);
+      headRef.current.rotation.x = THREE.MathUtils.lerp(headRef.current.rotation.x, headTargetX, headAlpha);
+      headRef.current.rotation.y = THREE.MathUtils.lerp(headRef.current.rotation.y, headTargetY, headAlpha);
+      headRef.current.rotation.z = THREE.MathUtils.lerp(headRef.current.rotation.z, headTargetZ, headAlpha);
+    }
+
+    if (earLRef.current && earRRef.current) {
+      earLRef.current.rotation.z = THREE.MathUtils.lerp(earLRef.current.rotation.z, earTargetL, headAlpha);
+      earRRef.current.rotation.z = THREE.MathUtils.lerp(earRRef.current.rotation.z, earTargetR, headAlpha);
+    }
+
+    if (pawLRef.current) {
+      pawLRef.current.position.x = THREE.MathUtils.lerp(pawLRef.current.position.x, pawLTarget[0], damp);
+      pawLRef.current.position.y = THREE.MathUtils.lerp(pawLRef.current.position.y, pawLTarget[1], damp);
+      pawLRef.current.position.z = THREE.MathUtils.lerp(pawLRef.current.position.z, pawLTarget[2], damp);
+    }
+
+    if (pawRRef.current) {
+      pawRRef.current.position.x = THREE.MathUtils.lerp(pawRRef.current.position.x, pawRTarget[0], damp);
+      pawRRef.current.position.y = THREE.MathUtils.lerp(pawRRef.current.position.y, pawRTarget[1], damp);
+      pawRRef.current.position.z = THREE.MathUtils.lerp(pawRRef.current.position.z, pawRTarget[2], damp);
+    }
+
+    if (yawnMouthRef.current) {
+      const nextScale = THREE.MathUtils.lerp(yawnMouthRef.current.scale.x, yawnScale, damp);
+      yawnMouthRef.current.visible = nextScale > 0.03;
+      yawnMouthRef.current.scale.set(nextScale, nextScale * 1.25, nextScale * 0.6);
+    }
+
+    if (bellRef.current) {
+      bellRef.current.position.x = THREE.MathUtils.lerp(bellRef.current.position.x, bellX, headAlpha);
+    }
+  });
+
+  const catSleepy = sleepy || idleTrick === 'yawn';
+  const catHappy = happy || idleTrick === 'stretch' || idleTrick === 'groom';
+
   return (
     <group>
       <mesh castShadow position={[0, 0.42, 0]} scale={[1, 0.94, 1.16]}>
@@ -111,30 +336,40 @@ function CatMesh({ sleepy, tex }: { sleepy: boolean; tex: THREE.CanvasTexture })
         <torusGeometry args={[0.25, 0.032, 10, 22]} />
         <meshStandardMaterial color="#FF5E78" roughness={0.45} />
       </mesh>
-      <mesh position={[0, 0.6, 0.32]}>
+      <mesh ref={bellRef} position={[0, 0.6, 0.32]}>
         <sphereGeometry args={[0.048, 12, 12]} />
         <meshStandardMaterial color="#FFD93D" metalness={0.75} roughness={0.2} />
       </mesh>
       {/* Cute paws */}
       {([-0.18, 0.18] as const).map((px, i) => (
-        <mesh key={i} castShadow position={[px, 0.1, 0.22]}>
+        <mesh
+          key={i}
+          ref={i === 0 ? pawLRef : pawRRef}
+          castShadow
+          position={[px, 0.1, 0.22]}
+        >
           <sphereGeometry args={[0.105, 14, 12]} />
           <meshStandardMaterial color="#FFF5EB" roughness={0.6} />
         </mesh>
       ))}
       {/* Curled tail */}
-      <mesh castShadow position={[0.26, 0.45, -0.35]} rotation={[0.5, 0.3, -0.5]}>
+      <mesh ref={tailRef} castShadow position={[0.26, 0.45, -0.35]} rotation={[0.5, 0.3, -0.5]}>
         <capsuleGeometry args={[0.068, 0.44, 8, 12]} />
         <meshStandardMaterial map={tex} roughness={0.58} />
       </mesh>
       {/* Head */}
-      <group position={[0, 0.89, 0.12]}>
+      <group ref={headRef} position={[0, 0.89, 0.12]}>
         <mesh castShadow scale={[1.1, 0.96, 0.96]}>
           <sphereGeometry args={[0.34, 24, 20]} />
           <meshStandardMaterial map={tex} roughness={0.58} />
         </mesh>
         {([-0.22, 0.22] as const).map((ex, i) => (
-          <group key={i} position={[ex, 0.28, 0]} rotation={[0, 0, ex < 0 ? 0.32 : -0.32]}>
+          <group
+            key={i}
+            ref={i === 0 ? earLRef : earRRef}
+            position={[ex, 0.28, 0]}
+            rotation={[0, 0, ex < 0 ? 0.32 : -0.32]}
+          >
             <mesh castShadow>
               <coneGeometry args={[0.115, 0.23, 14]} />
               <meshStandardMaterial color="#FFAA66" roughness={0.58} />
@@ -145,7 +380,7 @@ function CatMesh({ sleepy, tex }: { sleepy: boolean; tex: THREE.CanvasTexture })
             </mesh>
           </group>
         ))}
-        <CartoonEyes xOffset={0.135} y={0.04} z={0.31} sleepy={sleepy} />
+        <CartoonEyes xOffset={0.135} y={0.04} z={0.31} sleepy={catSleepy} happy={catHappy} />
         <mesh position={[0, -0.04, 0.335]}>
           <sphereGeometry args={[0.042, 12, 12]} />
           <meshStandardMaterial color="#FF7F9E" roughness={0.42} />
@@ -153,6 +388,10 @@ function CatMesh({ sleepy, tex }: { sleepy: boolean; tex: THREE.CanvasTexture })
         <mesh position={[0, -0.088, 0.31]} rotation={[0.1, 0, Math.PI]}>
           <torusGeometry args={[0.045, 0.011, 8, 14, Math.PI]} />
           <meshStandardMaterial color="#8A4B3C" />
+        </mesh>
+        <mesh ref={yawnMouthRef} position={[0, -0.105, 0.325]} visible={false}>
+          <sphereGeometry args={[0.042, 12, 12]} />
+          <meshStandardMaterial color="#FF7597" roughness={0.45} />
         </mesh>
         {([-1, 1] as const).map((side) =>
           [-0.02, -0.06].map((wy, wi) => (
@@ -322,7 +561,7 @@ function CowMesh({ sleepy, tex }: { sleepy: boolean; tex: THREE.CanvasTexture })
   );
 }
 
-function DuckMesh({ sleepy }: { sleepy: boolean }) {
+function DuckMesh({ sleepy, happy = false }: { sleepy: boolean; happy?: boolean }) {
   const wingL = useRef<THREE.Mesh>(null);
   const wingR = useRef<THREE.Mesh>(null);
 
@@ -377,7 +616,7 @@ function DuckMesh({ sleepy }: { sleepy: boolean }) {
           <sphereGeometry args={[0.125, 14, 12]} />
           <meshStandardMaterial color="#FF924C" roughness={0.45} />
         </mesh>
-        <CartoonEyes xOffset={0.12} y={0.07} z={0.25} sleepy={sleepy} eyeSize={0.05} />
+        <CartoonEyes xOffset={0.12} y={0.07} z={0.25} sleepy={sleepy} happy={happy} eyeSize={0.05} />
       </group>
     </group>
   );
@@ -581,7 +820,7 @@ function RabbitMesh({ sleepy }: { sleepy: boolean }) {
   );
 }
 
-function PandaMesh({ sleepy }: { sleepy: boolean }) {
+function PandaMesh({ sleepy, happy = false }: { sleepy: boolean; happy?: boolean }) {
   return (
     <group>
       {/* White chubby belly */}
@@ -638,7 +877,7 @@ function PandaMesh({ sleepy }: { sleepy: boolean }) {
             <meshStandardMaterial color="#2B2830" roughness={0.65} />
           </mesh>
         ))}
-        <CartoonEyes xOffset={0.135} y={0.05} z={0.315} sleepy={sleepy} eyeSize={0.048} />
+        <CartoonEyes xOffset={0.135} y={0.05} z={0.315} sleepy={sleepy} happy={happy} eyeSize={0.048} />
         <mesh position={[0, -0.05, 0.335]}>
           <sphereGeometry args={[0.045, 12, 12]} />
           <meshStandardMaterial color="#2B2830" roughness={0.4} />
@@ -648,7 +887,15 @@ function PandaMesh({ sleepy }: { sleepy: boolean }) {
   );
 }
 
-function TRexMesh({ sleepy, tex }: { sleepy: boolean; tex: THREE.CanvasTexture }) {
+function TRexMesh({
+  sleepy,
+  happy = false,
+  tex,
+}: {
+  sleepy: boolean;
+  happy?: boolean;
+  tex: THREE.CanvasTexture;
+}) {
   const jawRef = useRef<THREE.Group>(null);
 
   useFrame((state) => {
@@ -714,7 +961,7 @@ function TRexMesh({ sleepy, tex }: { sleepy: boolean; tex: THREE.CanvasTexture }
             </mesh>
           ))}
         </group>
-        <CartoonEyes xOffset={0.14} y={0.09} z={0.34} sleepy={sleepy} />
+        <CartoonEyes xOffset={0.14} y={0.09} z={0.34} sleepy={sleepy} happy={happy} />
       </group>
     </group>
   );
@@ -1639,6 +1886,166 @@ function TurtleMesh({ sleepy, tex }: { sleepy: boolean; tex: THREE.CanvasTexture
   );
 }
 
+const HEAD_ACCESSORY_ANCHORS: Partial<
+  Record<
+    CritterId,
+    {
+      top: [number, number, number];
+      bow: [number, number, number];
+      eyes: [number, number, number];
+      eyeSpan: number;
+    }
+  >
+> = {
+  cat: {
+    top: [0, 1.24, 0.12],
+    bow: [-0.21, 1.16, 0.22],
+    eyes: [0, 0.93, 0.45],
+    eyeSpan: 0.135,
+  },
+  duck: {
+    top: [0, 1.17, 0.14],
+    bow: [-0.18, 1.1, 0.22],
+    eyes: [0, 0.93, 0.41],
+    eyeSpan: 0.12,
+  },
+  panda: {
+    top: [0, 1.28, 0.1],
+    bow: [-0.22, 1.2, 0.2],
+    eyes: [0, 0.99, 0.46],
+    eyeSpan: 0.135,
+  },
+  trex: {
+    top: [0, 1.33, 0.18],
+    bow: [-0.2, 1.26, 0.26],
+    eyes: [0, 1.11, 0.54],
+    eyeSpan: 0.14,
+  },
+};
+
+function BuddyAccessoryMesh({
+  critterId,
+  accessory,
+}: {
+  critterId: CritterId;
+  accessory: CareAccessoryId;
+}) {
+  if (accessory === 'none') return null;
+  const anchor = HEAD_ACCESSORY_ANCHORS[critterId] ?? {
+    top: [0, 1.24, 0.12] as [number, number, number],
+    bow: [-0.21, 1.16, 0.22] as [number, number, number],
+    eyes: [0, 0.93, 0.45] as [number, number, number],
+    eyeSpan: 0.135,
+  };
+
+  if (accessory === 'bow') {
+    return (
+      <group position={anchor.bow} rotation={[0.1, 0.2, 0.35]}>
+        <mesh position={[-0.08, 0, 0]} rotation={[0, 0, 0.25]} scale={[1.2, 0.8, 0.6]}>
+          <sphereGeometry args={[0.075, 12, 10]} />
+          <meshPhysicalMaterial color="#FF5E97" roughness={0.22} clearcoat={0.8} />
+        </mesh>
+        <mesh position={[0.08, 0, 0]} rotation={[0, 0, -0.25]} scale={[1.2, 0.8, 0.6]}>
+          <sphereGeometry args={[0.075, 12, 10]} />
+          <meshPhysicalMaterial color="#FF5E97" roughness={0.22} clearcoat={0.8} />
+        </mesh>
+        <mesh position={[0, 0, 0.02]}>
+          <sphereGeometry args={[0.045, 10, 10]} />
+          <meshPhysicalMaterial color="#FFD93D" roughness={0.2} clearcoat={0.9} />
+        </mesh>
+      </group>
+    );
+  }
+
+  if (accessory === 'crown') {
+    return (
+      <group position={anchor.top}>
+        <mesh position={[0, 0.03, 0]}>
+          <cylinderGeometry args={[0.145, 0.12, 0.08, 16]} />
+          <meshStandardMaterial color="#FFD93D" metalness={0.55} roughness={0.22} />
+        </mesh>
+        {[0, 1, 2, 3, 4].map((idx) => {
+          const a = (idx / 5) * Math.PI * 2;
+          return (
+            <mesh key={idx} position={[Math.cos(a) * 0.11, 0.11, Math.sin(a) * 0.11]}>
+              <coneGeometry args={[0.038, 0.11, 8]} />
+              <meshStandardMaterial color="#FFD93D" metalness={0.55} roughness={0.22} />
+            </mesh>
+          );
+        })}
+        <mesh position={[0, 0.04, 0.13]}>
+          <sphereGeometry args={[0.032, 10, 10]} />
+          <meshPhysicalMaterial color="#FF5E8A" roughness={0.12} clearcoat={1} />
+        </mesh>
+      </group>
+    );
+  }
+
+  if (accessory === 'party_hat') {
+    return (
+      <group position={[anchor.top[0] + 0.04, anchor.top[1] + 0.02, anchor.top[2]]} rotation={[0.05, 0, -0.18]}>
+        <mesh position={[0, 0.14, 0]}>
+          <coneGeometry args={[0.16, 0.34, 16]} />
+          <meshPhysicalMaterial color="#9B72F2" roughness={0.28} clearcoat={0.6} />
+        </mesh>
+        <mesh position={[0, 0.01, 0]} rotation={[Math.PI / 2, 0, 0]}>
+          <torusGeometry args={[0.15, 0.028, 8, 20]} />
+          <meshStandardMaterial color="#FFD93D" roughness={0.35} />
+        </mesh>
+        <mesh position={[0, 0.32, 0]}>
+          <sphereGeometry args={[0.055, 12, 12]} />
+          <meshStandardMaterial color="#FF7EB6" roughness={0.5} />
+        </mesh>
+      </group>
+    );
+  }
+
+  return (
+    <group position={anchor.eyes}>
+      {([-anchor.eyeSpan, anchor.eyeSpan] as const).map((lx, i) => (
+        <group key={i} position={[lx, 0, 0]}>
+          <mesh>
+            <torusGeometry args={[0.088, 0.02, 8, 16]} />
+            <meshPhysicalMaterial color="#FF5E8A" roughness={0.2} clearcoat={0.85} />
+          </mesh>
+          <mesh position={[0, 0, -0.004]}>
+            <circleGeometry args={[0.082, 16]} />
+            <meshPhysicalMaterial color="#7FE7FF" transparent opacity={0.42} roughness={0.1} />
+          </mesh>
+          <mesh position={[lx < 0 ? -0.07 : 0.07, 0.07, 0.015]}>
+            <octahedronGeometry args={[0.032, 0]} />
+            <meshStandardMaterial color="#FFD93D" roughness={0.25} />
+          </mesh>
+        </group>
+      ))}
+      <mesh position={[0, 0.01, 0]}>
+        <boxGeometry args={[anchor.eyeSpan * 0.9, 0.024, 0.02]} />
+        <meshStandardMaterial color="#FF5E8A" roughness={0.3} />
+      </mesh>
+    </group>
+  );
+}
+
+const MUD_SPOTS: { pos: [number, number, number]; scale: [number, number, number] }[] = [
+  { pos: [-0.21, 0.84, 0.36], scale: [1.2, 0.9, 0.5] },
+  { pos: [0.18, 0.44, 0.37], scale: [1.35, 1.0, 0.5] },
+  { pos: [-0.15, 0.32, 0.34], scale: [1.1, 0.95, 0.5] },
+];
+
+function DirtyMudSpots({ count }: { count: number }) {
+  if (count <= 0) return null;
+  return (
+    <group>
+      {MUD_SPOTS.slice(0, count).map((spot, idx) => (
+        <mesh key={idx} position={spot.pos} scale={spot.scale}>
+          <sphereGeometry args={[0.078, 10, 10]} />
+          <meshStandardMaterial color="#8D6E63" transparent opacity={0.68} roughness={0.9} />
+        </mesh>
+      ))}
+    </group>
+  );
+}
+
 export function CritterModel({
   critterId,
   position = [0, 0, 0],
@@ -1647,11 +2054,24 @@ export function CritterModel({
   action = 'idle',
   highlight = false,
   silhouette = false,
+  happy = false,
+  tailBoost = 0,
+  earTwitch = 0,
+  accessory = 'none',
+  dirtySpots = 0,
+  idleTrick = 'none',
+  wetShake = false,
+  disableDefaultHitbox = false,
   onTap,
 }: CritterModelProps) {
   const groupRef = useRef<THREE.Group>(null);
   const meshGroupRef = useRef<THREE.Group>(null);
   const ringRef = useRef<THREE.Mesh>(null);
+  const hasInitRef = useRef(false);
+  const prevTrickRef = useRef<CareIdleTrick>('none');
+  const trickStartRef = useRef(0);
+  const prevShakeRef = useRef(false);
+  const shakeStartRef = useRef(0);
   const sleepy = action === 'sleepy';
 
   const silhouetteMat = useMemo(
@@ -1788,44 +2208,132 @@ export function CritterModel({
     };
   }, [textures]);
 
-  useFrame((state) => {
+  useFrame((state, delta) => {
     const t = state.clock.elapsedTime;
+    const dt = Math.min(delta, 0.05);
     const g = groupRef.current;
     if (!g) return;
 
+    if (prevTrickRef.current !== idleTrick) {
+      prevTrickRef.current = idleTrick;
+      trickStartRef.current = t;
+    }
+    if (prevShakeRef.current !== wetShake) {
+      prevShakeRef.current = wetShake;
+      shakeStartRef.current = t;
+    }
+
     const hoverOffset = critterId === 'pterodactyl' && !sleepy ? Math.sin(t * 3.2) * 0.1 : 0;
 
-    if (action === 'react') {
+    let tx = position[0];
+    let ty = position[1] + hoverOffset;
+    let tz = position[2];
+    let rx = 0;
+    let ry = rotationY;
+    let rz = 0;
+    let sx = scale;
+    let sy = scale;
+    let sz = scale;
+
+    if (wetShake) {
+      const elapsed = Math.max(0, t - shakeStartRef.current);
+      const p = Math.min(1, elapsed / 1.35);
+      const env = Math.sin(p * Math.PI);
+      ty = position[1] + Math.abs(Math.sin(elapsed * 20)) * 0.05 * env;
+      ry = rotationY + Math.sin(elapsed * 42) * 0.4 * env;
+      rz = Math.sin(elapsed * 38) * 0.2 * env;
+      sx = scale * (1 + 0.08 * env);
+      sy = scale * (1 - 0.05 * env);
+      sz = scale * (1 + 0.08 * env);
+    } else if (action === 'react') {
       const jump = Math.abs(Math.sin(t * 11)) * 0.34;
       const wiggle = Math.sin(t * 15) * 0.16;
-      g.position.set(position[0], position[1] + jump + hoverOffset, position[2]);
-      g.rotation.set(0, rotationY + wiggle, Math.sin(t * 13) * 0.09);
-      g.scale.set(scale * (1 + jump * 0.18), scale * (1 - jump * 0.12), scale * (1 + jump * 0.18));
+      ty = position[1] + jump + hoverOffset;
+      ry = rotationY + wiggle;
+      rz = Math.sin(t * 13) * 0.09;
+      sx = scale * (1 + jump * 0.18);
+      sy = scale * (1 - jump * 0.12);
+      sz = scale * (1 + jump * 0.18);
     } else if (action === 'eat') {
       const munch = Math.abs(Math.sin(t * 14)) * 0.08;
-      g.position.set(position[0], position[1] + munch + hoverOffset, position[2]);
-      g.rotation.set(Math.sin(t * 14) * 0.14, rotationY, 0);
-      g.scale.set(scale * (1 + munch * 0.35), scale * (1 - munch * 0.2), scale * (1 + munch * 0.35));
+      ty = position[1] + munch + hoverOffset;
+      rx = Math.sin(t * 14) * 0.14;
+      sx = scale * (1 + munch * 0.35);
+      sy = scale * (1 - munch * 0.2);
+      sz = scale * (1 + munch * 0.35);
     } else if (action === 'pet') {
       const purr = Math.sin(t * 16) * 0.05;
-      g.position.set(position[0], position[1] + hoverOffset, position[2]);
-      g.rotation.set(0, rotationY + Math.sin(t * 9) * 0.14, purr);
-      g.scale.set(scale * (1.06 + purr * 0.4), scale * (0.95 - purr * 0.3), scale * (1.06 + purr * 0.4));
+      ry = rotationY + Math.sin(t * 9) * 0.14;
+      rz = purr;
+      sx = scale * (1.06 + purr * 0.4);
+      sy = scale * (0.95 - purr * 0.3);
+      sz = scale * (1.06 + purr * 0.4);
     } else if (action === 'dance') {
       const hop = Math.abs(Math.sin(t * 6.4)) * 0.14;
-      g.position.set(position[0], position[1] + hop + hoverOffset, position[2]);
-      g.rotation.set(0, rotationY + Math.sin(t * 3.2) * 0.22, Math.sin(t * 6.4) * 0.08);
-      g.scale.set(scale * (1 + hop * 0.15), scale * (1 - hop * 0.1), scale * (1 + hop * 0.15));
+      ty = position[1] + hop + hoverOffset;
+      ry = rotationY + Math.sin(t * 3.2) * 0.22;
+      rz = Math.sin(t * 6.4) * 0.08;
+      sx = scale * (1 + hop * 0.15);
+      sy = scale * (1 - hop * 0.1);
+      sz = scale * (1 + hop * 0.15);
     } else if (action === 'sleepy') {
       const slowBreath = Math.sin(t * 1.3) * 0.02;
-      g.position.set(position[0], position[1], position[2]);
-      g.rotation.set(0.08, rotationY, Math.sin(t * 0.9) * 0.03);
-      g.scale.set(scale * (1 + slowBreath), scale * (0.94 - slowBreath), scale * (1 + slowBreath));
+      ty = position[1];
+      rx = 0.08;
+      rz = Math.sin(t * 0.9) * 0.03;
+      sx = scale * (1 + slowBreath);
+      sy = scale * (0.94 - slowBreath);
+      sz = scale * (1 + slowBreath);
+    } else if (idleTrick === 'stretch') {
+      const p = Math.min(1, Math.max(0, t - trickStartRef.current) / 2.4);
+      const env = Math.sin(p * Math.PI);
+      rx = 0.16 * env;
+      sx = scale * (1 - 0.05 * env);
+      sy = scale * (1 - 0.12 * env);
+      sz = scale * (1 + 0.15 * env);
+    } else if (idleTrick === 'yawn') {
+      const p = Math.min(1, Math.max(0, t - trickStartRef.current) / 2.4);
+      const env = Math.sin(p * Math.PI);
+      rx = -0.09 * env;
+      sx = scale * (1 + 0.05 * env);
+      sy = scale * (1 + 0.07 * env);
+      sz = scale * (1 + 0.05 * env);
+    } else if (idleTrick === 'curious') {
+      const p = Math.min(1, Math.max(0, t - trickStartRef.current) / 2.2);
+      const env = Math.sin(p * Math.PI);
+      rz = Math.sin(p * Math.PI * 2) * 0.07;
+      ry = rotationY + 0.12 * env;
+    } else if (idleTrick === 'groom') {
+      const p = Math.min(1, Math.max(0, t - trickStartRef.current) / 2.3);
+      const env = Math.sin(p * Math.PI);
+      rx = 0.07 * env;
+      sy = scale * (1 - 0.04 * env);
+      sx = scale * (1 + 0.03 * env);
+      sz = scale * (1 + 0.03 * env);
     } else {
       const breath = Math.sin(t * 2.5 + position[0]) * 0.025;
-      g.position.set(position[0], position[1] + hoverOffset, position[2]);
-      g.rotation.set(0, rotationY + Math.sin(t * 1.1 + position[0]) * 0.06, 0);
-      g.scale.set(scale * (1 - breath * 0.4), scale * (1 + breath), scale * (1 - breath * 0.4));
+      ry = rotationY + Math.sin(t * 1.1 + position[0]) * 0.06;
+      sx = scale * (1 - breath * 0.4);
+      sy = scale * (1 + breath);
+      sz = scale * (1 - breath * 0.4);
+    }
+
+    if (!hasInitRef.current) {
+      hasInitRef.current = true;
+      g.position.set(tx, ty, tz);
+      g.rotation.set(rx, ry, rz);
+      g.scale.set(sx, sy, sz);
+    } else {
+      const alpha = 1 - Math.exp(-(wetShake ? 26 : 11) * dt);
+      g.position.x = THREE.MathUtils.lerp(g.position.x, tx, alpha);
+      g.position.y = THREE.MathUtils.lerp(g.position.y, ty, alpha);
+      g.position.z = THREE.MathUtils.lerp(g.position.z, tz, alpha);
+      g.rotation.x = THREE.MathUtils.lerp(g.rotation.x, rx, alpha);
+      g.rotation.y = THREE.MathUtils.lerp(g.rotation.y, ry, alpha);
+      g.rotation.z = THREE.MathUtils.lerp(g.rotation.z, rz, alpha);
+      g.scale.x = THREE.MathUtils.lerp(g.scale.x, sx, alpha);
+      g.scale.y = THREE.MathUtils.lerp(g.scale.y, sy, alpha);
+      g.scale.z = THREE.MathUtils.lerp(g.scale.z, sz, alpha);
     }
 
     if (ringRef.current) {
@@ -1841,10 +2349,12 @@ export function CritterModel({
 
   return (
     <group ref={groupRef} position={position} rotation={[0, rotationY, 0]} scale={scale}>
-      <mesh position={[0, 0.65, 0.05]} onClick={handleTap}>
-        <sphereGeometry args={[0.9, 12, 12]} />
-        <meshBasicMaterial transparent opacity={0} depthWrite={false} />
-      </mesh>
+      {!disableDefaultHitbox && (
+        <mesh position={[0, 0.65, 0.05]} onClick={handleTap}>
+          <sphereGeometry args={[0.9, 12, 12]} />
+          <meshBasicMaterial transparent opacity={0} depthWrite={false} />
+        </mesh>
+      )}
 
       {highlight && (
         <mesh ref={ringRef} position={[0, 0.02, 0]} rotation={[-Math.PI / 2, 0, 0]}>
@@ -1854,14 +2364,24 @@ export function CritterModel({
       )}
 
       <group ref={meshGroupRef}>
-        {critterId === 'cat' && <CatMesh sleepy={sleepy} tex={textures.cat} />}
+        {critterId === 'cat' && (
+          <CatMesh
+            sleepy={sleepy}
+            happy={happy}
+            tex={textures.cat}
+            tailBoost={tailBoost}
+            earTwitch={earTwitch}
+            idleTrick={idleTrick}
+            wetShake={wetShake}
+          />
+        )}
         {critterId === 'dog' && <DogMesh sleepy={sleepy} />}
         {critterId === 'cow' && <CowMesh sleepy={sleepy} tex={textures.cow} />}
-        {critterId === 'duck' && <DuckMesh sleepy={sleepy} />}
+        {critterId === 'duck' && <DuckMesh sleepy={sleepy} happy={happy} />}
         {critterId === 'elephant' && <ElephantMesh sleepy={sleepy} />}
         {critterId === 'lion' && <LionMesh sleepy={sleepy} />}
         {critterId === 'rabbit' && <RabbitMesh sleepy={sleepy} />}
-        {critterId === 'panda' && <PandaMesh sleepy={sleepy} />}
+        {critterId === 'panda' && <PandaMesh sleepy={sleepy} happy={happy} />}
         {critterId === 'giraffe' && <GiraffeMesh sleepy={sleepy} tex={textures.giraffe} />}
         {critterId === 'monkey' && <MonkeyMesh sleepy={sleepy} />}
         {critterId === 'sheep' && <SheepMesh sleepy={sleepy} />}
@@ -1870,13 +2390,18 @@ export function CritterModel({
         {critterId === 'chicken' && <ChickenMesh sleepy={sleepy} />}
         {critterId === 'zebra' && <ZebraMesh sleepy={sleepy} tex={textures.zebra} />}
         {critterId === 'turtle' && <TurtleMesh sleepy={sleepy} tex={textures.turtle} />}
-        {critterId === 'trex' && <TRexMesh sleepy={sleepy} tex={textures.trex} />}
+        {critterId === 'trex' && <TRexMesh sleepy={sleepy} happy={happy} tex={textures.trex} />}
         {critterId === 'triceratops' && <TriceratopsMesh sleepy={sleepy} />}
         {critterId === 'brachiosaurus' && <BrachiosaurusMesh sleepy={sleepy} />}
         {critterId === 'stegosaurus' && <StegosaurusMesh sleepy={sleepy} />}
         {critterId === 'pterodactyl' && <PterodactylMesh sleepy={sleepy} />}
         {critterId === 'ankylosaurus' && <AnkylosaurusMesh sleepy={sleepy} />}
       </group>
+
+      {!silhouette && accessory !== 'none' && (
+        <BuddyAccessoryMesh critterId={critterId} accessory={accessory} />
+      )}
+      {!silhouette && dirtySpots > 0 && <DirtyMudSpots count={dirtySpots} />}
     </group>
   );
 }

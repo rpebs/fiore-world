@@ -334,6 +334,16 @@ class SoundEngine {
     this.stopBgmLoopOnly();
   }
 
+  private restoreBgm(): void {
+    if (this.duckTimer !== null) {
+      window.clearTimeout(this.duckTimer);
+      this.duckTimer = null;
+    }
+    if (this.ctx && this.bgmGain && this.bgmEnabled) {
+      this.bgmGain.gain.setTargetAtTime(0.14, this.ctx.currentTime, 0.25);
+    }
+  }
+
   private duckBgm(durationMs = 1350): void {
     if (!this.ctx || !this.bgmGain || !this.bgmEnabled) return;
     const now = this.ctx.currentTime;
@@ -342,7 +352,8 @@ class SoundEngine {
 
     if (this.duckTimer !== null) window.clearTimeout(this.duckTimer);
     this.duckTimer = window.setTimeout(() => {
-      if (this.ctx && this.bgmGain) {
+      this.duckTimer = null;
+      if (this.ctx && this.bgmGain && this.bgmEnabled) {
         this.bgmGain.gain.setTargetAtTime(0.14, this.ctx.currentTime, 0.22);
       }
     }, durationMs);
@@ -422,7 +433,8 @@ class SoundEngine {
     keys: string | string[],
     fallbackId: string,
     fallbackEn: string,
-    lang: LanguageMode
+    lang: LanguageMode,
+    onComplete?: () => void
   ): void {
     if (!this.enabled) return;
     const keyList = Array.isArray(keys) ? keys : [keys];
@@ -431,7 +443,7 @@ class SoundEngine {
     const activePref =
       lang === 'en' ? this.getPreferredVoiceName('en') : this.getPreferredVoiceName('id');
     if (activePref) {
-      this.speak(fallbackId, fallbackEn, lang);
+      this.speak(fallbackId, fallbackEn, lang, onComplete);
       return;
     }
 
@@ -448,10 +460,15 @@ class SoundEngine {
       keyList.forEach((k) => urls.push(`/audio/en/${k}.mp3`));
     }
 
-    this.duckBgm(urls.length * 1650);
+    this.duckBgm(urls.length * 18000);
 
     const playNext = (idx: number) => {
-      if (token !== this.clipQueueToken || !this.enabled || idx >= urls.length) return;
+      if (token !== this.clipQueueToken || !this.enabled) return;
+      if (idx >= urls.length) {
+        this.restoreBgm();
+        onComplete?.();
+        return;
+      }
       const audio = new Audio(urls[idx]);
       audio.volume = 1.0;
       this.activeAudio = audio;
@@ -462,12 +479,12 @@ class SoundEngine {
       };
       audio.onerror = () => {
         if (token === this.clipQueueToken) {
-          this.speak(fallbackId, fallbackEn, lang);
+          this.speak(fallbackId, fallbackEn, lang, onComplete);
         }
       };
       void audio.play().catch(() => {
         if (token === this.clipQueueToken) {
-          this.speak(fallbackId, fallbackEn, lang);
+          this.speak(fallbackId, fallbackEn, lang, onComplete);
         }
       });
     };
@@ -475,17 +492,25 @@ class SoundEngine {
     playNext(0);
   }
 
-  public speak(textId: string, textEn: string, lang: LanguageMode): void {
+  public speak(
+    textId: string,
+    textEn: string,
+    lang: LanguageMode,
+    onComplete?: () => void
+  ): void {
     if (!this.enabled) return;
-    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+    if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
+      onComplete?.();
+      return;
+    }
 
-    this.duckBgm(lang === 'both' ? 2400 : 1400);
+    this.duckBgm(lang === 'both' ? 18000 : 12000);
 
     try {
       const synth = window.speechSynthesis;
       synth.cancel();
 
-      const queueUtterance = (text: string, langCode: string, prefix: 'id' | 'en') => {
+      const buildUtterance = (text: string, langCode: string, prefix: 'id' | 'en') => {
         const utt = new SpeechSynthesisUtterance(text);
         utt.lang = langCode;
         const voice = this.pickBestFemaleVoice(prefix);
@@ -497,21 +522,36 @@ class SoundEngine {
         utt.rate = isNatural ? 1.0 : 0.98;
         utt.pitch = isNatural ? 1.06 : 1.12;
         utt.volume = 1;
-        synth.speak(utt);
+        return utt;
       };
 
+      const utterances: SpeechSynthesisUtterance[] = [];
       if (lang === 'id') {
-        queueUtterance(textId, 'id-ID', 'id');
+        utterances.push(buildUtterance(textId, 'id-ID', 'id'));
       } else if (lang === 'en') {
-        queueUtterance(textEn, 'en-US', 'en');
+        utterances.push(buildUtterance(textEn, 'en-US', 'en'));
       } else {
-        queueUtterance(textId, 'id-ID', 'id');
+        utterances.push(buildUtterance(textId, 'id-ID', 'id'));
         if (textEn.trim().toLowerCase() !== textId.trim().toLowerCase()) {
-          queueUtterance(textEn, 'en-US', 'en');
+          utterances.push(buildUtterance(textEn, 'en-US', 'en'));
         }
       }
+
+      const last = utterances[utterances.length - 1];
+      if (last) {
+        last.onend = () => {
+          this.restoreBgm();
+          onComplete?.();
+        };
+        last.onerror = () => {
+          this.restoreBgm();
+          onComplete?.();
+        };
+      }
+      utterances.forEach((utt) => synth.speak(utt));
     } catch {
-      // Speech synthesis may be unavailable
+      this.restoreBgm();
+      onComplete?.();
     }
   }
 
@@ -716,6 +756,60 @@ class SoundEngine {
     this.playTone(1046.5, 1318.5, 0.2, 'sine', 0.18, 0.36);
   }
 
+  public playBellRing(): void {
+    this.playTone(1567.98, 1580, 0.16, 'sine', 0.18, 0);
+    this.playTone(3135.96, 3140, 0.12, 'sine', 0.09, 0.01);
+    this.playTone(1567.98, 1580, 0.22, 'sine', 0.18, 0.13);
+    this.playTone(3135.96, 3140, 0.16, 'sine', 0.09, 0.14);
+  }
+
+  public playRubberDuckSqueak(): void {
+    this.playTone(720, 1250, 0.09, 'triangle', 0.22, 0);
+    this.playTone(1250, 880, 0.11, 'triangle', 0.18, 0.08);
+  }
+
+  public playBubblePop(): void {
+    this.playTone(480, 1080, 0.08, 'sine', 0.22, 0);
+    this.playTone(1180, 1480, 0.05, 'sine', 0.11, 0.04);
+  }
+
+  public playYarnBounce(): void {
+    this.playTone(300, 540, 0.11, 'sine', 0.2, 0);
+    this.playTone(540, 380, 0.12, 'triangle', 0.16, 0.09);
+  }
+
+  public playSparkleShine(): void {
+    [1046.5, 1318.51, 1567.98, 2093.0].forEach((freq, idx) => {
+      this.playTone(freq, freq * 1.02, 0.16, 'sine', 0.16, idx * 0.065);
+    });
+  }
+
+  public playGiggleTickle(): void {
+    [587.33, 783.99, 659.25, 987.77].forEach((freq, idx) => {
+      this.playTone(freq, freq * 1.12, 0.09, 'triangle', 0.18, idx * 0.075);
+    });
+  }
+
+  public playSoftWake(): void {
+    [440, 554.37, 659.25].forEach((freq, idx) => {
+      this.playTone(freq, freq * 1.02, 0.18, 'sine', 0.15, idx * 0.1);
+    });
+  }
+
+  public playWetShake(): void {
+    [460, 620, 520, 740, 580, 840, 680, 960].forEach((freq, idx) => {
+      this.playTone(freq, freq * 1.28, 0.08, 'sine', 0.15, idx * 0.095);
+    });
+  }
+
+  public playSoftYawn(): void {
+    this.playTone(520, 360, 0.42, 'sine', 0.09, 0);
+  }
+
+  public playSoftStretch(): void {
+    this.playTone(392, 523.25, 0.36, 'sine', 0.08, 0);
+  }
+
   public playSneezeChime(): void {
     this.playTone(420, 620, 0.14, 'sine', 0.17, 0);
     this.playTone(880, 520, 0.16, 'triangle', 0.2, 0.16);
@@ -724,6 +818,11 @@ class SoundEngine {
   public playPageTurn(): void {
     this.playTone(523.25, 587.33, 0.14, 'sine', 0.16, 0);
     this.playTone(659.25, 783.99, 0.2, 'triangle', 0.16, 0.12);
+  }
+
+  public playTwinkleChime(): void {
+    this.playTone(880, 1046.5, 0.22, 'sine', 0.08, 0);
+    this.playTone(1318.51, 1567.98, 0.28, 'sine', 0.07, 0.11);
   }
 
   public playAbcChime(): void {

@@ -69,28 +69,70 @@ export interface AbcItem {
   extraModelId?: AbcExtraModelId;
 }
 
-export type StoryId = 'dino_egg' | 'rainbow_ride' | 'goodnight';
+export type StoryId = 'sleepy_kitty' | 'dino_egg' | 'rainbow_ride' | 'goodnight';
+
+export type StoryMood = 'day' | 'sunset' | 'twilight' | 'night';
+
+export type StoryLocation =
+  | 'meadow'
+  | 'sky_clouds'
+  | 'dino_valley'
+  | 'crystal_cave'
+  | 'train_station'
+  | 'jungle_stop'
+  | 'beach_shore'
+  | 'snow_island'
+  | 'train_sleeper'
+  | 'lantern_village'
+  | 'lily_pond'
+  | 'cozy_bedroom';
+
+export type StoryCameraShot = 'wide' | 'center' | 'closeup' | 'cozy';
 
 export type StorySceneType =
-  | 'egg_closed'
-  | 'egg_hatch'
-  | 'feed_dino'
-  | 'dance_dino'
-  | 'car_cat'
-  | 'cat_duck'
-  | 'dance_friends'
-  | 'sleep_friends'
-  | 'brush_panda'
-  | 'night_sky'
-  | 'sleep_panda'
-  | 'goodnight_all';
+  | 'kitty_pillow_wind'
+  | 'kitty_peekaboo'
+  | 'kitty_balloon_launch'
+  | 'kitty_cloud_bounce'
+  | 'kitty_cloud_rabbit'
+  | 'kitty_balloon_drift'
+  | 'kitty_cloud_yawn'
+  | 'kitty_cloud_sleep'
+  | 'dino_egg_wobble'
+  | 'dino_hatch_sneeze'
+  | 'dino_tall_brachio'
+  | 'dino_tricera_hide'
+  | 'dino_ptero_fly'
+  | 'dino_crystal_glow'
+  | 'dino_nest_curl'
+  | 'dino_cave_sleep'
+  | 'train_depart_cat'
+  | 'train_monkey_banana'
+  | 'train_elephant_spray'
+  | 'train_penguin_slide'
+  | 'train_snowman_dance'
+  | 'train_twilight_cruise'
+  | 'train_cocoa_yawn'
+  | 'train_sleeper_sleep'
+  | 'moon_hide_cloud'
+  | 'panda_lantern_walk'
+  | 'frog_pond_song'
+  | 'turtle_star_wish'
+  | 'lanterns_float_up'
+  | 'moon_smiles_back'
+  | 'panda_hug_pillow'
+  | 'village_goodnight_all';
 
 export interface StoryPageDef {
   key: string;
   textId: string;
   textEn: string;
   isNight: boolean;
+  mood: StoryMood;
+  location: StoryLocation;
+  cameraShot: StoryCameraShot;
   sceneType: StorySceneType;
+  ambientCritter?: CritterId;
 }
 
 export interface StoryBookDef {
@@ -100,15 +142,25 @@ export interface StoryBookDef {
   pages: StoryPageDef[];
 }
 
-export type CareAction = 'idle' | 'bath' | 'brush' | 'eat' | 'sleep';
+export type CareAction = 'idle' | 'bath' | 'brush' | 'eat' | 'sleep' | 'play';
 
 export type CareBuddyId = 'cat' | 'trex' | 'duck' | 'panda';
+
+export type CareAccessoryId = 'none' | 'bow' | 'crown' | 'party_hat' | 'star_glasses';
+
+export type CareNeedId = 'eat' | 'bath' | 'brush' | 'play' | 'sleep';
+
+export type CareTouchZone = 'head' | 'belly' | 'bell' | 'tail' | 'stroke';
+
+export type CareSnackId = 'fish' | 'milk' | 'apple';
+
+export type CareIdleTrick = 'none' | 'stretch' | 'yawn' | 'curious' | 'groom';
 
 export type LanguageMode = 'id' | 'en' | 'both';
 
 export type CritterCategory = 'animal' | 'dino';
 
-export type TreatType = 'apple' | 'grass' | 'fish' | 'carrot' | 'fern' | 'berry' | 'banana';
+export type TreatType = 'apple' | 'grass' | 'fish' | 'carrot' | 'fern' | 'berry' | 'banana' | 'milk';
 
 export type CritterId =
   | 'cat'

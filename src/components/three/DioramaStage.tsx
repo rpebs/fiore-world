@@ -6,6 +6,7 @@ import {
   AppMode,
   BackgroundPropId,
   BurstEvent,
+  StoryMood,
   TreatFlightEvent,
   TreatType,
   WeatherMode,
@@ -50,10 +51,12 @@ function GradientSkyDome({
   mode,
   weather,
   isNightMode,
+  storyMood = null,
 }: {
   mode: AppMode;
   weather: WeatherMode;
   isNightMode: boolean;
+  storyMood?: StoryMood | null;
 }) {
   const matRef = useRef<THREE.ShaderMaterial>(null);
 
@@ -73,31 +76,46 @@ function GradientSkyDome({
   const rainBot = useMemo(() => new THREE.Color('#B5D6F2'), []);
   const snowTop = useMemo(() => new THREE.Color('#6FA8DF'), []);
   const snowBot = useMemo(() => new THREE.Color('#EAF7FF'), []);
+  const sunsetTop = useMemo(() => new THREE.Color('#F07167'), []);
+  const sunsetBot = useMemo(() => new THREE.Color('#FFE3B3'), []);
+  const twilightTop = useMemo(() => new THREE.Color('#3B3177'), []);
+  const twilightBot = useMemo(() => new THREE.Color('#A986D6'), []);
   const nightTop = useMemo(() => new THREE.Color('#13183A'), []);
   const nightBot = useMemo(() => new THREE.Color('#2E3A78'), []);
 
   useFrame((_, delta) => {
     if (!matRef.current) return;
-    const tTop = isNightMode
-      ? nightTop
-      : weather === 'rain'
-      ? rainTop
-      : weather === 'snow'
-      ? snowTop
-      : mode === 'dinos'
-      ? dinoTop
-      : dayTop;
-    const tBot = isNightMode
-      ? nightBot
-      : weather === 'rain'
-      ? rainBot
-      : weather === 'snow'
-      ? snowBot
-      : mode === 'dinos'
-      ? dinoBot
-      : dayBot;
-    matRef.current.uniforms.uTopColor.value.lerp(tTop, Math.min(1, delta * 3));
-    matRef.current.uniforms.uBottomColor.value.lerp(tBot, Math.min(1, delta * 3));
+    const tTop =
+      isNightMode || storyMood === 'night'
+        ? nightTop
+        : storyMood === 'twilight'
+        ? twilightTop
+        : storyMood === 'sunset'
+        ? sunsetTop
+        : weather === 'rain'
+        ? rainTop
+        : weather === 'snow'
+        ? snowTop
+        : mode === 'dinos'
+        ? dinoTop
+        : dayTop;
+    const tBot =
+      isNightMode || storyMood === 'night'
+        ? nightBot
+        : storyMood === 'twilight'
+        ? twilightBot
+        : storyMood === 'sunset'
+        ? sunsetBot
+        : weather === 'rain'
+        ? rainBot
+        : weather === 'snow'
+        ? snowBot
+        : mode === 'dinos'
+        ? dinoBot
+        : dayBot;
+    const speed = storyMood ? 1.8 : 3;
+    matRef.current.uniforms.uTopColor.value.lerp(tTop, Math.min(1, delta * speed));
+    matRef.current.uniforms.uBottomColor.value.lerp(tBot, Math.min(1, delta * speed));
   });
 
   return (
@@ -213,11 +231,13 @@ export function SkyAndLights({
   mode,
   weather,
   isNightMode,
+  storyMood = null,
   onTapProp,
 }: {
   mode: AppMode;
   weather: WeatherMode;
   isNightMode: boolean;
+  storyMood?: StoryMood | null;
   onTapProp?: (prop: BackgroundPropId, pos: [number, number, number]) => void;
 }) {
   const hemiRef = useRef<THREE.HemisphereLight>(null);
@@ -226,6 +246,11 @@ export function SkyAndLights({
   const moonRef = useRef<THREE.Group>(null);
   const starsRef = useRef<THREE.Group>(null);
   const [sunPop, setSunPop] = useState(0);
+
+  const dayLightColor = useMemo(() => new THREE.Color('#FFF9F0'), []);
+  const sunsetLightColor = useMemo(() => new THREE.Color('#FFD1A3'), []);
+  const twilightLightColor = useMemo(() => new THREE.Color('#C6B4FF'), []);
+  const nightLightColor = useMemo(() => new THREE.Color('#9FB4FF'), []);
 
   const starPositions = useMemo(
     () =>
@@ -241,44 +266,79 @@ export function SkyAndLights({
     []
   );
 
+  const effectiveNight = isNightMode || storyMood === 'night';
+  const showMoonAndStars = effectiveNight || storyMood === 'twilight';
+
   useFrame((state, delta) => {
+    const speed = storyMood ? 2 : 3;
     if (hemiRef.current) {
+      const targetHemi = effectiveNight
+        ? 0.55
+        : storyMood === 'twilight'
+        ? 0.72
+        : storyMood === 'sunset'
+        ? 0.88
+        : weather === 'rain'
+        ? 0.85
+        : 0.95;
       hemiRef.current.intensity = THREE.MathUtils.lerp(
         hemiRef.current.intensity,
-        isNightMode ? 0.55 : weather === 'rain' ? 0.85 : 0.95,
-        delta * 3
+        targetHemi,
+        delta * speed
       );
     }
     if (dirRef.current) {
+      const targetDir = effectiveNight
+        ? 0.55
+        : storyMood === 'twilight'
+        ? 0.78
+        : storyMood === 'sunset'
+        ? 1.18
+        : weather === 'rain'
+        ? 1.05
+        : 1.45;
       dirRef.current.intensity = THREE.MathUtils.lerp(
         dirRef.current.intensity,
-        isNightMode ? 0.55 : weather === 'rain' ? 1.05 : 1.45,
-        delta * 3
+        targetDir,
+        delta * speed
       );
+      const targetColor = effectiveNight
+        ? nightLightColor
+        : storyMood === 'twilight'
+        ? twilightLightColor
+        : storyMood === 'sunset'
+        ? sunsetLightColor
+        : dayLightColor;
+      dirRef.current.color.lerp(targetColor, Math.min(1, delta * speed));
     }
 
     const t = state.clock.elapsedTime;
     if (sunRef.current) {
-      const targetY = isNightMode || weather === 'rain' ? -4.5 : 4.25;
-      sunRef.current.position.y = THREE.MathUtils.lerp(sunRef.current.position.y, targetY, delta * 3);
+      const targetY =
+        effectiveNight || storyMood === 'twilight' || weather === 'rain'
+          ? -4.5
+          : storyMood === 'sunset'
+          ? 1.65
+          : 4.25;
+      sunRef.current.position.y = THREE.MathUtils.lerp(sunRef.current.position.y, targetY, delta * speed);
       sunRef.current.rotation.z = t * (sunPop > 0 ? 1.8 : 0.14);
       const targetScale = sunPop > 0 ? 1.22 : 1;
       const nextS = THREE.MathUtils.lerp(sunRef.current.scale.x, targetScale, delta * 8);
       sunRef.current.scale.setScalar(nextS);
     }
     if (moonRef.current) {
-      const targetY = isNightMode ? 4.15 : -4.5;
-      moonRef.current.position.y = THREE.MathUtils.lerp(moonRef.current.position.y, targetY, delta * 3);
+      const targetY = showMoonAndStars ? (storyMood === 'twilight' ? 3.5 : 4.15) : -4.5;
+      moonRef.current.position.y = THREE.MathUtils.lerp(moonRef.current.position.y, targetY, delta * speed);
     }
     if (starsRef.current) {
-      starsRef.current.visible = isNightMode;
+      starsRef.current.visible = showMoonAndStars;
       starsRef.current.rotation.z = Math.sin(t * 0.25) * 0.03;
     }
   });
 
   return (
     <>
-      <GradientSkyDome mode={mode} weather={weather} isNightMode={isNightMode} />
+      <GradientSkyDome mode={mode} weather={weather} isNightMode={isNightMode} storyMood={storyMood} />
 
       {/* Offline Studio IBL Environment for creamy Pixar/Nintendo toybox highlights */}
       <Environment resolution={128} frames={1}>
@@ -838,7 +898,7 @@ export function DioramaStage({
           <meshStandardMaterial color="#D8F5EC" roughness={0.82} />
         </mesh>
       )}
-      {(mode === 'shadow' || mode === 'abc' || mode === 'story' || mode === 'compare') && (
+      {(mode === 'shadow' || mode === 'abc' || mode === 'compare') && (
         <mesh receiveShadow position={[0, 0.015, 0.1]}>
           <cylinderGeometry args={[2.35, 2.35, 0.03, 40]} />
           <meshStandardMaterial color="#F2ECFF" roughness={0.82} />
@@ -868,16 +928,18 @@ export function DioramaStage({
           />
 
           {/* Shimmering Blue Pond with Lily Pad */}
-          <group position={[2.35, 0.015, 0.9]}>
-            <mesh rotation={[-Math.PI / 2, 0, 0]} scale={[1.2, 0.9, 1]}>
-              <circleGeometry args={[0.68, 28]} />
-              <meshPhysicalMaterial color="#67C9F7" roughness={0.12} clearcoat={0.95} />
-            </mesh>
-            <mesh position={[0.14, 0.012, -0.06]} rotation={[-Math.PI / 2, 0, 0]}>
-              <circleGeometry args={[0.18, 16]} />
-              <meshStandardMaterial color="#58BA63" />
-            </mesh>
-          </group>
+          {mode !== 'story' && (
+            <group position={[2.35, 0.015, 0.9]}>
+              <mesh rotation={[-Math.PI / 2, 0, 0]} scale={[1.2, 0.9, 1]}>
+                <circleGeometry args={[0.68, 28]} />
+                <meshPhysicalMaterial color="#67C9F7" roughness={0.12} clearcoat={0.95} />
+              </mesh>
+              <mesh position={[0.14, 0.012, -0.06]} rotation={[-Math.PI / 2, 0, 0]}>
+                <circleGeometry args={[0.18, 16]} />
+                <meshStandardMaterial color="#58BA63" />
+              </mesh>
+            </group>
+          )}
 
           {flowers.map((f, idx) => (
             <group key={idx} position={f.pos}>
@@ -1094,6 +1156,27 @@ function TreatMesh({ treatType }: { treatType: TreatType }) {
           <mesh position={[0.14, 0, 0]}>
             <sphereGeometry args={[0.032, 8, 8]} />
             <meshStandardMaterial color="#5C3D24" roughness={0.7} />
+          </mesh>
+        </group>
+      );
+    case 'milk':
+      return (
+        <group rotation={[0, 0, -0.15]}>
+          <mesh position={[0, -0.02, 0]}>
+            <cylinderGeometry args={[0.11, 0.12, 0.24, 14]} />
+            <meshPhysicalMaterial color="#FFFFFF" roughness={0.22} clearcoat={0.8} />
+          </mesh>
+          <mesh position={[0, -0.02, 0]}>
+            <cylinderGeometry args={[0.116, 0.116, 0.08, 14]} />
+            <meshStandardMaterial color="#7EC8E3" roughness={0.35} />
+          </mesh>
+          <mesh position={[0, 0.14, 0]}>
+            <cylinderGeometry args={[0.065, 0.105, 0.09, 12]} />
+            <meshPhysicalMaterial color="#FFFFFF" roughness={0.22} clearcoat={0.8} />
+          </mesh>
+          <mesh position={[0, 0.2, 0]}>
+            <cylinderGeometry args={[0.072, 0.072, 0.055, 12]} />
+            <meshStandardMaterial color="#5BB8FF" roughness={0.35} />
           </mesh>
         </group>
       );

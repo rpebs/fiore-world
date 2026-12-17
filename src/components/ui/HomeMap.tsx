@@ -55,6 +55,22 @@ interface WorldCardDef {
 
 const WORLD_CARDS: WorldCardDef[] = [
   {
+    mode: 'care',
+    labelId: 'Rawat',
+    labelEn: 'Care',
+    bgGradient: 'linear-gradient(155deg, #DDFBF2 0%, #B3F2DF 100%)',
+    accent: '#059669',
+    icon: HandHeart,
+  },
+  {
+    mode: 'story',
+    labelId: 'Cerita',
+    labelEn: 'Story',
+    bgGradient: 'linear-gradient(155deg, #E8EEFF 0%, #C6D4FF 100%)',
+    accent: '#4338CA',
+    icon: BookOpen,
+  },
+  {
     mode: 'animals',
     labelId: 'Hewan',
     labelEn: 'Animals',
@@ -149,22 +165,6 @@ const WORLD_CARDS: WorldCardDef[] = [
     bgGradient: 'linear-gradient(155deg, #FFE4EF 0%, #FFBDD9 100%)',
     accent: '#DB2777',
     icon: Paintbrush,
-  },
-  {
-    mode: 'care',
-    labelId: 'Rawat',
-    labelEn: 'Care',
-    bgGradient: 'linear-gradient(155deg, #DDFBF2 0%, #B3F2DF 100%)',
-    accent: '#059669',
-    icon: HandHeart,
-  },
-  {
-    mode: 'story',
-    labelId: 'Cerita',
-    labelEn: 'Story',
-    bgGradient: 'linear-gradient(155deg, #E8EEFF 0%, #C6D4FF 100%)',
-    accent: '#4338CA',
-    icon: BookOpen,
   },
 ];
 

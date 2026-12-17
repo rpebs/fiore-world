@@ -23,8 +23,12 @@ import {
   BackgroundPropId,
   BgmTheme,
   BurstEvent,
+  CareAccessoryId,
   CareAction,
   CareBuddyId,
+  CareIdleTrick,
+  CareNeedId,
+  CareTouchZone,
   ColorId,
   ColorShapeItem,
   CompareAttribute,
@@ -44,6 +48,8 @@ import {
   SongId,
   StampId,
   StoryId,
+  StoryMood,
+  StoryPageDef,
   TrafficLightState,
   TreatFlightEvent,
   VehicleDef,
@@ -70,6 +76,40 @@ const MODES: AppMode[] = [
   'care',
   'story',
 ];
+
+const CARE_ACCESSORY_ORDER: CareAccessoryId[] = [
+  'none',
+  'bow',
+  'crown',
+  'party_hat',
+  'star_glasses',
+];
+const CARE_NEED_OPTIONS: CareNeedId[] = ['eat', 'bath', 'brush', 'play', 'sleep'];
+const CARE_IDLE_TRICKS: Exclude<CareIdleTrick, 'none'>[] = [
+  'stretch',
+  'yawn',
+  'curious',
+  'groom',
+];
+const CARE_ACCESSORY_KEY = 'fiore_care_accessory';
+const MAX_CARE_HEARTS = 4;
+
+function loadCareAccessory(): CareAccessoryId {
+  try {
+    const raw = window.localStorage.getItem(CARE_ACCESSORY_KEY);
+    if (raw && CARE_ACCESSORY_ORDER.includes(raw as CareAccessoryId)) {
+      return raw as CareAccessoryId;
+    }
+  } catch {
+    // ignore storage failures
+  }
+  return 'none';
+}
+
+function pickNextCareNeed(prev: CareNeedId | null): CareNeedId {
+  const pool = CARE_NEED_OPTIONS.filter((n) => n !== prev);
+  return pool[Math.floor(Math.random() * pool.length)];
+}
 
 const COUNT_WORDS_ID = [
   '',
@@ -107,12 +147,13 @@ function getBgmForMode(
   mode: AppMode,
   isNightMode: boolean,
   careAction: CareAction,
-  storyIsNight: boolean
+  storyIsNight: boolean,
+  storyMood: StoryMood
 ): BgmTheme | null {
   if (isNightMode) return 'lullaby';
   if (mode === 'music') return null;
   if (mode === 'care') return careAction === 'sleep' ? 'lullaby' : 'meadow';
-  if (mode === 'story') return storyIsNight ? 'lullaby' : 'meadow';
+  if (mode === 'story') return storyIsNight || storyMood === 'twilight' ? 'lullaby' : 'meadow';
   if (mode === 'vehicles') return 'parade';
   if (mode === 'dinos' || mode === 'count') return 'jungle';
   return 'meadow';
@@ -272,12 +313,27 @@ export function App() {
   const [abcPickerOpen, setAbcPickerOpen] = useState(false);
 
   // Interactive Story state
-  const [storyId, setStoryId] = useState<StoryId>('dino_egg');
+  const [storyId, setStoryId] = useState<StoryId>('sleepy_kitty');
   const [storyPageIndex, setStoryPageIndex] = useState(0);
+  const [storyAutoPlay, setStoryAutoPlay] = useState(true);
 
   // Daily Routine Care state
   const [careBuddyId, setCareBuddyId] = useState<CareBuddyId>('cat');
   const [careAction, setCareAction] = useState<CareAction>('idle');
+  const [careAccessory, setCareAccessory] = useState<CareAccessoryId>(() => loadCareAccessory());
+  const [careNeed, setCareNeed] = useState<CareNeedId | null>('eat');
+  const [careHearts, setCareHearts] = useState(0);
+  const [careStars, setCareStars] = useState(0);
+  const [careDirtyLevel, setCareDirtyLevel] = useState(0);
+  const [careBrushProgress, setCareBrushProgress] = useState(0);
+  const [careYarnBounceSeq, setCareYarnBounceSeq] = useState(0);
+  const [careSleepLampOn, setCareSleepLampOn] = useState(false);
+  const [careHappyReaction, setCareHappyReaction] = useState(false);
+  const [careTailBoost, setCareTailBoost] = useState(0);
+  const [careEarTwitch, setCareEarTwitch] = useState(0);
+  const [careCelebrating, setCareCelebrating] = useState(false);
+  const [careIdleTrick, setCareIdleTrick] = useState<CareIdleTrick>('none');
+  const [careWetShaking, setCareWetShaking] = useState(false);
 
   // Orchard Fruit & Veggie Garden state
   const [gardenPickedIds, setGardenPickedIds] = useState<Record<string, boolean>>({});
@@ -339,6 +395,26 @@ export function App() {
   const washTimerRef = useRef<number | null>(null);
   const abcTimerRef = useRef<number | null>(null);
   const careTimerRef = useRef<number | null>(null);
+  const careNeedTimerRef = useRef<number | null>(null);
+  const careHappyTimerRef = useRef<number | null>(null);
+  const careCelebrateTimerRef = useRef<number | null>(null);
+  const careHeartResetTimerRef = useRef<number | null>(null);
+  const careBathCleanTimerRef = useRef<number | null>(null);
+  const careIdleTrickTimerRef = useRef<number | null>(null);
+  const careWetShakeTimerRef = useRef<number | null>(null);
+  const lastIdleTrickRef = useRef<Exclude<CareIdleTrick, 'none'> | null>(null);
+  const careDirtyRef = useRef(0);
+  const careHeartsRef = useRef(0);
+  const storyAutoTimerRef = useRef<number | null>(null);
+  const storyAutoPlayRef = useRef(true);
+  const storyModeActiveRef = useRef(false);
+  const speakStoryPageRef = useRef<
+    ((page: StoryPageDef, pageIdx: number, bookPages: StoryPageDef[]) => void) | null
+  >(null);
+  const careStrokeCountRef = useRef(0);
+  const careYarnTapsRef = useRef(0);
+  const careCatSnackToggleRef = useRef(false);
+  const careThoughtTappedRef = useRef<CareNeedId | null>(null);
   const danceTimerRef = useRef<number | null>(null);
 
   const activeList = mode === 'dinos' ? DINOS : ANIMALS;
@@ -416,18 +492,88 @@ export function App() {
       if (washTimerRef.current) window.clearTimeout(washTimerRef.current);
       if (abcTimerRef.current) window.clearTimeout(abcTimerRef.current);
       if (careTimerRef.current) window.clearTimeout(careTimerRef.current);
+      if (careNeedTimerRef.current) window.clearTimeout(careNeedTimerRef.current);
+      if (careHappyTimerRef.current) window.clearTimeout(careHappyTimerRef.current);
+      if (careCelebrateTimerRef.current) window.clearTimeout(careCelebrateTimerRef.current);
+      if (careHeartResetTimerRef.current) window.clearTimeout(careHeartResetTimerRef.current);
+      if (careBathCleanTimerRef.current) window.clearInterval(careBathCleanTimerRef.current);
+      if (careIdleTrickTimerRef.current) window.clearTimeout(careIdleTrickTimerRef.current);
+      if (careWetShakeTimerRef.current) window.clearTimeout(careWetShakeTimerRef.current);
+      if (storyAutoTimerRef.current) window.clearTimeout(storyAutoTimerRef.current);
       if (danceTimerRef.current) window.clearTimeout(danceTimerRef.current);
       soundEngine.stopBgm();
     };
   }, []);
 
+  // Sync Story mode & Auto-Play refs
+  useEffect(() => {
+    storyAutoPlayRef.current = storyAutoPlay;
+  }, [storyAutoPlay]);
+
+  useEffect(() => {
+    storyModeActiveRef.current = started && !showHomeMap && !isNightMode && mode === 'story';
+  }, [started, showHomeMap, isNightMode, mode]);
+
   // Sync BGM theme automatically
   useEffect(() => {
     if (!started) return;
-    const theme = getBgmForMode(mode, isNightMode, careAction, activeStoryPage.isNight);
+    const theme = getBgmForMode(
+      mode,
+      isNightMode,
+      careAction,
+      activeStoryPage.isNight,
+      activeStoryPage.mood
+    );
     if (theme) soundEngine.startBgm(theme);
     else soundEngine.stopBgm();
-  }, [started, mode, isNightMode, careAction, activeStoryPage.isNight]);
+  }, [started, mode, isNightMode, careAction, activeStoryPage.isNight, activeStoryPage.mood]);
+
+  // Cute idle personality tricks in Care mode
+  useEffect(() => {
+    if (
+      !started ||
+      showHomeMap ||
+      isNightMode ||
+      mode !== 'care' ||
+      careAction !== 'idle' ||
+      careHappyReaction ||
+      careCelebrating ||
+      careWetShaking ||
+      careIdleTrick !== 'none'
+    ) {
+      return;
+    }
+
+    const startTimer = window.setTimeout(() => {
+      const pool = CARE_IDLE_TRICKS.filter((tr) => tr !== lastIdleTrickRef.current);
+      const nextTrick = pool[Math.floor(Math.random() * pool.length)];
+      lastIdleTrickRef.current = nextTrick;
+      setCareIdleTrick(nextTrick);
+
+      if (nextTrick === 'stretch') soundEngine.playSoftStretch();
+      else if (nextTrick === 'yawn') soundEngine.playSoftYawn();
+      else if (nextTrick === 'groom') soundEngine.playPetPurr();
+      else soundEngine.playCritterSound(careBuddyId);
+
+      if (careIdleTrickTimerRef.current) window.clearTimeout(careIdleTrickTimerRef.current);
+      careIdleTrickTimerRef.current = window.setTimeout(() => {
+        setCareIdleTrick('none');
+      }, 2500);
+    }, 6000);
+
+    return () => window.clearTimeout(startTimer);
+  }, [
+    started,
+    showHomeMap,
+    isNightMode,
+    mode,
+    careBuddyId,
+    careAction,
+    careHappyReaction,
+    careCelebrating,
+    careWetShaking,
+    careIdleTrick,
+  ]);
 
   // Sleep Timer countdown
   useEffect(() => {
@@ -681,13 +827,51 @@ export function App() {
     [language, triggerCritterAction, triggerFioreMood]
   );
 
+  const clearStoryAutoTimer = useCallback(() => {
+    if (storyAutoTimerRef.current) {
+      window.clearTimeout(storyAutoTimerRef.current);
+      storyAutoTimerRef.current = null;
+    }
+  }, []);
+
   const speakStoryPage = useCallback(
-    (page: { key: string; textId: string; textEn: string }) => {
-      soundEngine.playPageTurn();
-      soundEngine.playVoiceClip(page.key, page.textId, page.textEn, language);
+    (page: StoryPageDef, pageIdx: number, bookPages: StoryPageDef[]) => {
+      clearStoryAutoTimer();
+      if (page.isNight || page.mood === 'twilight') {
+        soundEngine.playTwinkleChime();
+      } else {
+        soundEngine.playPageTurn();
+      }
+
+      const scheduleNext = (delayMs: number) => {
+        if (!storyAutoPlayRef.current || !storyModeActiveRef.current) return;
+        if (pageIdx >= bookPages.length - 1) return;
+        clearStoryAutoTimer();
+        storyAutoTimerRef.current = window.setTimeout(() => {
+          if (!storyAutoPlayRef.current || !storyModeActiveRef.current) return;
+          const nextIdx = pageIdx + 1;
+          if (nextIdx < bookPages.length) {
+            setStoryPageIndex(nextIdx);
+            speakStoryPageRef.current?.(bookPages[nextIdx], nextIdx, bookPages);
+          }
+        }, delayMs);
+      };
+
+      if (!soundEnabled) {
+        scheduleNext(7500);
+        return;
+      }
+
+      soundEngine.playVoiceClip(page.key, page.textId, page.textEn, language, () => {
+        scheduleNext(2600);
+      });
     },
-    [language]
+    [clearStoryAutoTimer, language, soundEnabled]
   );
+
+  useEffect(() => {
+    speakStoryPageRef.current = speakStoryPage;
+  }, [speakStoryPage]);
 
   const handlePrevItem = useCallback(() => {
     if (isNightMode) return;
@@ -709,7 +893,7 @@ export function App() {
       const nextIdx =
         (storyPageIndex - 1 + activeStoryBook.pages.length) % activeStoryBook.pages.length;
       setStoryPageIndex(nextIdx);
-      speakStoryPage(activeStoryBook.pages[nextIdx]);
+      speakStoryPage(activeStoryBook.pages[nextIdx], nextIdx, activeStoryBook.pages);
       return;
     }
     const list = mode === 'dinos' ? DINOS : ANIMALS;
@@ -752,7 +936,7 @@ export function App() {
     if (mode === 'story') {
       const nextIdx = (storyPageIndex + 1) % activeStoryBook.pages.length;
       setStoryPageIndex(nextIdx);
-      speakStoryPage(activeStoryBook.pages[nextIdx]);
+      speakStoryPage(activeStoryBook.pages[nextIdx], nextIdx, activeStoryBook.pages);
       return;
     }
     const list = mode === 'dinos' ? DINOS : ANIMALS;
@@ -1423,31 +1607,239 @@ export function App() {
   const handleSelectStory = useCallback(
     (nextStoryId: StoryId) => {
       if (isNightMode) return;
+      clearStoryAutoTimer();
       setStoryId(nextStoryId);
       setStoryPageIndex(0);
       const book = STORY_BOOKS.find((b) => b.id === nextStoryId) ?? STORY_BOOKS[0];
-      speakStoryPage(book.pages[0]);
+      speakStoryPage(book.pages[0], 0, book.pages);
     },
-    [isNightMode, speakStoryPage]
+    [clearStoryAutoTimer, isNightMode, speakStoryPage]
   );
 
-  const handleTapStoryScene = useCallback(() => {
+  const handleToggleStoryAutoPlay = useCallback(() => {
     if (isNightMode) return;
-    triggerFioreMood('celebrate', 1000);
-    spawnBurst([0.75, 1.0, 0.3], 'confetti');
-    speakStoryPage(activeStoryPage);
-  }, [activeStoryPage, isNightMode, spawnBurst, speakStoryPage, triggerFioreMood]);
+    soundEngine.playUiPop();
+    const next = !storyAutoPlay;
+    setStoryAutoPlay(next);
+    storyAutoPlayRef.current = next;
+    if (!next) {
+      clearStoryAutoTimer();
+      return;
+    }
+    if (storyPageIndex >= activeStoryBook.pages.length - 1) {
+      setStoryPageIndex(0);
+      speakStoryPage(activeStoryBook.pages[0], 0, activeStoryBook.pages);
+    } else {
+      speakStoryPage(activeStoryPage, storyPageIndex, activeStoryBook.pages);
+    }
+  }, [
+    activeStoryBook,
+    activeStoryPage,
+    clearStoryAutoTimer,
+    isNightMode,
+    speakStoryPage,
+    storyAutoPlay,
+    storyPageIndex,
+  ]);
+
+  const handleTapStoryScene = useCallback(
+    (pos?: [number, number, number], critterId?: CritterId) => {
+      if (isNightMode) return;
+      if (critterId) {
+        soundEngine.playCritterSound(critterId);
+      } else {
+        soundEngine.playTwinkleChime();
+      }
+      triggerFioreMood('happy', 900);
+      spawnBurst(pos ?? [0.75, 1.0, 0.3], critterId ? 'hearts' : 'stars');
+    },
+    [isNightMode, spawnBurst, triggerFioreMood]
+  );
 
   // Daily Care handlers
+  const triggerCareHappy = useCallback((durationMs = 1800) => {
+    if (careHappyTimerRef.current) window.clearTimeout(careHappyTimerRef.current);
+    setCareHappyReaction(true);
+    careHappyTimerRef.current = window.setTimeout(() => setCareHappyReaction(false), durationMs);
+  }, []);
+
+  const clearBathCleanTimer = useCallback(() => {
+    if (careBathCleanTimerRef.current) {
+      window.clearInterval(careBathCleanTimerRef.current);
+      careBathCleanTimerRef.current = null;
+    }
+  }, []);
+
+  const clearCareIdleTrick = useCallback(() => {
+    if (careIdleTrickTimerRef.current) {
+      window.clearTimeout(careIdleTrickTimerRef.current);
+      careIdleTrickTimerRef.current = null;
+    }
+    setCareIdleTrick('none');
+  }, []);
+
+  const clearCareWetShake = useCallback(() => {
+    if (careWetShakeTimerRef.current) {
+      window.clearTimeout(careWetShakeTimerRef.current);
+      careWetShakeTimerRef.current = null;
+    }
+    setCareWetShaking(false);
+  }, []);
+
+  const scheduleNextCareNeed = useCallback((prevNeed: CareNeedId | null) => {
+    if (careNeedTimerRef.current) window.clearTimeout(careNeedTimerRef.current);
+    careNeedTimerRef.current = window.setTimeout(() => {
+      const next = pickNextCareNeed(prevNeed);
+      setCareNeed(next);
+      if (next === 'bath') {
+        careDirtyRef.current = Math.max(careDirtyRef.current, 3);
+        setCareDirtyLevel(careDirtyRef.current);
+      }
+    }, 3600);
+  }, []);
+
+  const awardCareHeart = useCallback(
+    (fulfilledNeed?: CareNeedId) => {
+      const matchedNeed = Boolean(fulfilledNeed && careNeed === fulfilledNeed);
+      if (matchedNeed && fulfilledNeed) {
+        careThoughtTappedRef.current = null;
+        setCareNeed(null);
+        scheduleNextCareNeed(fulfilledNeed);
+      } else if (!careNeed) {
+        scheduleNextCareNeed(null);
+      }
+
+      const next = Math.min(MAX_CARE_HEARTS, careHeartsRef.current + 1);
+      careHeartsRef.current = next;
+      setCareHearts(next);
+
+      if (next >= MAX_CARE_HEARTS) {
+        if (careCelebrateTimerRef.current) window.clearTimeout(careCelebrateTimerRef.current);
+        if (careHeartResetTimerRef.current) window.clearTimeout(careHeartResetTimerRef.current);
+        setCareCelebrating(true);
+        triggerFioreMood('celebrate', 2400);
+        soundEngine.playCelebration();
+        setCareStars((s) => s + 1);
+        spawnBurst([0.75, 1.15, 0.35], 'hearts');
+        spawnBurst([0.45, 1.25, 0.4], 'confetti');
+        soundEngine.playCustomPraiseOrFallback(
+          'Yey! Kucing dan teman-teman sayang sekali sama Fiore!',
+          'Yay! Everyone loves sweet Fiore so much!',
+          language,
+          'care_love_full'
+        );
+        careCelebrateTimerRef.current = window.setTimeout(() => setCareCelebrating(false), 3200);
+        careHeartResetTimerRef.current = window.setTimeout(() => {
+          careHeartsRef.current = 0;
+          setCareHearts(0);
+        }, 1500);
+      }
+    },
+    [careNeed, language, scheduleNextCareNeed, spawnBurst, triggerFioreMood]
+  );
+
+  const washOneMudSpot = useCallback(
+    (pos?: [number, number, number]) => {
+      if (careDirtyRef.current <= 0) return;
+      const next = Math.max(0, careDirtyRef.current - 1);
+      careDirtyRef.current = next;
+      setCareDirtyLevel(next);
+      spawnBurst(pos ?? [0.75, 0.95, 0.38], 'confetti', '#8FE3FF');
+
+      if (next === 0) {
+        clearBathCleanTimer();
+        clearCareWetShake();
+        setCareWetShaking(true);
+        soundEngine.playWetShake();
+        careWetShakeTimerRef.current = window.setTimeout(() => {
+          setCareWetShaking(false);
+          soundEngine.playSparkleShine();
+          spawnBurst([0.75, 1.15, 0.35], 'stars', '#FFE66D');
+          soundEngine.playVoiceClip(
+            'care_clean_done',
+            'Wah! Sudah bersih wangi berkilau!',
+            'Whoa! Sparkling clean and fresh!',
+            language
+          );
+          awardCareHeart('bath');
+          if (careTimerRef.current) window.clearTimeout(careTimerRef.current);
+          careTimerRef.current = window.setTimeout(() => setCareAction('idle'), 1400);
+        }, 1350);
+      }
+    },
+    [awardCareHeart, clearBathCleanTimer, clearCareWetShake, language, spawnBurst]
+  );
+
   const handleCareAction = useCallback(
     (action: Exclude<CareAction, 'idle'>) => {
       if (isNightMode) return;
       if (careTimerRef.current) window.clearTimeout(careTimerRef.current);
+      clearBathCleanTimer();
+      clearCareIdleTrick();
+      clearCareWetShake();
       setCareAction(action);
-      const durationMs = action === 'sleep' ? 4500 : 3200;
-      careTimerRef.current = window.setTimeout(() => setCareAction('idle'), durationMs);
 
-      if (action === 'bath') {
+      if (action === 'eat') {
+        careTimerRef.current = window.setTimeout(() => setCareAction('idle'), 3200);
+        soundEngine.playUiPop();
+
+        let snack: 'fish' | 'milk' | 'apple' = 'apple';
+        if (careBuddyId === 'cat') {
+          snack = careCatSnackToggleRef.current ? 'milk' : 'fish';
+          careCatSnackToggleRef.current = !careCatSnackToggleRef.current;
+        }
+
+        const id = nextEffectId.current++;
+        setTreats((prev) => [
+          ...prev.slice(-3),
+          {
+            id,
+            from: [-1.25, 0.85, 0.45],
+            to: [0.75, 0.82, 0.35],
+            treatType: snack,
+          },
+        ]);
+
+        triggerCareHappy(2600);
+        setCareTailBoost((n) => n + 1);
+        if (careBuddyId === 'cat') {
+          spawnBurst([0.75, 1.15, 0.35], 'hearts');
+        }
+
+        if (snack === 'fish') {
+          soundEngine.playVoiceClip(
+            'care_eat_fish',
+            'Nyam nyam! Ikan segar kesukaan Kucing!',
+            'Yum yum! Fresh fish snack!',
+            language
+          );
+        } else if (snack === 'milk') {
+          soundEngine.playVoiceClip(
+            'care_eat_milk',
+            'Slurp! Susu hangat manis bikin sehat!',
+            'Slurp! Warm yummy milk!',
+            language
+          );
+        } else {
+          soundEngine.playVoiceClip(
+            'care_eat_apple',
+            'Nyam nyam! Apel merah renyah dan sehat!',
+            'Yum yum! Crunchy sweet red apple!',
+            language
+          );
+        }
+
+        if (careNeed === 'eat') {
+          awardCareHeart('eat');
+        }
+      } else if (action === 'bath') {
+        careDirtyRef.current = Math.max(careDirtyRef.current, 3);
+        setCareDirtyLevel(careDirtyRef.current);
+        careTimerRef.current = window.setTimeout(() => {
+          clearBathCleanTimer();
+          setCareAction('idle');
+        }, 11000);
+        careBathCleanTimerRef.current = window.setInterval(() => washOneMudSpot(), 1000);
         soundEngine.playBubbleWash();
         spawnBurst([0.75, 1.05, 0.3], 'confetti', '#8FE3FF');
         soundEngine.playVoiceClip(
@@ -1457,6 +1849,8 @@ export function App() {
           language
         );
       } else if (action === 'brush') {
+        setCareBrushProgress(0);
+        careTimerRef.current = window.setTimeout(() => setCareAction('idle'), 10000);
         soundEngine.playToothbrushScrub();
         spawnBurst([0.75, 1.0, 0.55], 'stars', '#4EE2C0');
         soundEngine.playVoiceClip(
@@ -1465,25 +1859,22 @@ export function App() {
           'Brush brush teeth until shiny bright!',
           language
         );
-      } else if (action === 'eat') {
-        soundEngine.playUiPop();
-        const id = nextEffectId.current++;
-        setTreats((prev) => [
-          ...prev.slice(-3),
-          {
-            id,
-            from: [-1.25, 0.85, 0.45],
-            to: [0.75, 0.82, 0.35],
-            treatType: careBuddyId === 'cat' ? 'fish' : careBuddyId === 'panda' ? 'fern' : 'apple',
-          },
-        ]);
+      } else if (action === 'play') {
+        careYarnTapsRef.current = 0;
+        setCareYarnBounceSeq((n) => n + 1);
+        setCareTailBoost((n) => n + 1);
+        triggerCareHappy(2200);
+        careTimerRef.current = window.setTimeout(() => setCareAction('idle'), 10000);
+        soundEngine.playYarnBounce();
+        spawnBurst([0.38, 0.45, 0.88], 'confetti', '#FF6B9E');
         soundEngine.playVoiceClip(
-          'care_eat',
-          'Nyam nyam! Makan buah sehat biar kuat!',
-          'Yum yum! Healthy fruit snack time!',
+          'care_play',
+          'Asyik! Ayo main bola benang bareng!',
+          'Yay! Let us play with the yarn ball!',
           language
         );
       } else if (action === 'sleep') {
+        setCareSleepLampOn(false);
         soundEngine.playLullaby();
         spawnBurst([0.75, 1.25, 0.3], 'stars', '#DCD0FF');
         soundEngine.playVoiceClip(
@@ -1492,19 +1883,65 @@ export function App() {
           'Shhh... sleepy time! Sweet dreams!',
           language
         );
+        if (careNeed === 'sleep') {
+          awardCareHeart('sleep');
+        }
       }
     },
-    [careBuddyId, isNightMode, language, spawnBurst]
+    [
+      awardCareHeart,
+      careBuddyId,
+      careNeed,
+      clearBathCleanTimer,
+      clearCareIdleTrick,
+      clearCareWetShake,
+      isNightMode,
+      language,
+      spawnBurst,
+      triggerCareHappy,
+      washOneMudSpot,
+    ]
   );
+
+  const handleCycleCareAccessory = useCallback(() => {
+    if (isNightMode) return;
+    clearCareIdleTrick();
+    const idx = CARE_ACCESSORY_ORDER.indexOf(careAccessory);
+    const next = CARE_ACCESSORY_ORDER[(idx + 1) % CARE_ACCESSORY_ORDER.length];
+    setCareAccessory(next);
+    try {
+      window.localStorage.setItem(CARE_ACCESSORY_KEY, next);
+    } catch {
+      // ignore
+    }
+    soundEngine.playSparkleShine();
+    spawnBurst([0.75, 1.38, 0.35], 'stars', '#FFD93D');
+    triggerCareHappy(1800);
+    setCareEarTwitch((n) => n + 1);
+
+    const clipMap: Record<CareAccessoryId, [string, string, string]> = {
+      none: ['care_dress_none', 'Aksesorinya dilepas dulu ya!', 'Taking off the accessory!'],
+      bow: ['care_dress_bow', 'Wah! Pita pink manis sekali!', 'Whoa! Sweet pink bow!'],
+      crown: ['care_dress_crown', 'Keren! Pakai mahkota emas!', 'Cool! Wearing a golden crown!'],
+      party_hat: ['care_dress_hat', 'Hore! Topi pesta warna-warni!', 'Yay! Colorful party hat!'],
+      star_glasses: ['care_dress_glasses', 'Lucunya! Kacamata bintang!', 'So cute! Starry glasses!'],
+    };
+    const [key, idTxt, enTxt] = clipMap[next];
+    soundEngine.playVoiceClip(key, idTxt, enTxt, language);
+  }, [careAccessory, clearCareIdleTrick, isNightMode, language, spawnBurst, triggerCareHappy]);
 
   const handleSelectCareBuddy = useCallback(
     (buddyId: CareBuddyId) => {
       if (isNightMode) return;
       if (careTimerRef.current) window.clearTimeout(careTimerRef.current);
+      clearBathCleanTimer();
+      clearCareIdleTrick();
+      clearCareWetShake();
       setCareAction('idle');
       setCareBuddyId(buddyId);
       soundEngine.playCritterSound(buddyId);
       spawnBurst([0.75, 1.0, 0.3], 'hearts');
+      triggerCareHappy(1500);
       const buddy = CARE_BUDDIES.find((b) => b.id === buddyId);
       window.setTimeout(() => {
         soundEngine.playVoiceClip(
@@ -1515,16 +1952,228 @@ export function App() {
         );
       }, 320);
     },
+    [clearBathCleanTimer, clearCareIdleTrick, clearCareWetShake, isNightMode, language, spawnBurst, triggerCareHappy]
+  );
+
+  const handleTapCareBuddyZone = useCallback(
+    (zone: CareTouchZone, pos: [number, number, number]) => {
+      if (isNightMode) return;
+      clearCareIdleTrick();
+
+      if (careAction === 'sleep') {
+        setCareAction('idle');
+        soundEngine.playSoftWake();
+        soundEngine.playCritterSound(careBuddyId);
+        spawnBurst(pos, 'hearts');
+        triggerCareHappy(1600);
+        triggerFioreMood('happy', 1000);
+        soundEngine.playVoiceClip(
+          'care_wake',
+          'Selamat pagi! Sudah bangun segar lagi!',
+          'Good morning! Awake and bright!',
+          language
+        );
+        return;
+      }
+
+      triggerCareHappy(1600);
+      triggerFioreMood('happy', 900);
+
+      if (zone === 'bell') {
+        soundEngine.playBellRing();
+        setCareEarTwitch((n) => n + 1);
+        spawnBurst(pos, 'stars', '#FFD93D');
+        soundEngine.playVoiceClip(
+          'care_bell',
+          'Kring kring! Lonceng manisnya berbunyi!',
+          'Jingle jingle! Sweet little bell!',
+          language
+        );
+      } else if (zone === 'belly') {
+        soundEngine.playGiggleTickle();
+        soundEngine.playCritterSound(careBuddyId);
+        setCareTailBoost((n) => n + 1);
+        spawnBurst(pos, 'confetti', '#FF85B3');
+        soundEngine.playVoiceClip(
+          'care_tickle',
+          'Hihi geli! Perutnya dikelitik Fiore!',
+          'Hehe ticklish belly!',
+          language
+        );
+      } else if (zone === 'tail') {
+        soundEngine.playUiPop();
+        soundEngine.playCritterSound(careBuddyId);
+        setCareTailBoost((n) => n + 1);
+        spawnBurst(pos, 'hearts');
+        soundEngine.playVoiceClip(
+          'care_tail',
+          'Wush wush! Ekornya bergoyang senang!',
+          'Swish swish! Happy wagging tail!',
+          language
+        );
+      } else {
+        soundEngine.playPetPurr();
+        soundEngine.playCritterSound(careBuddyId);
+        setCareEarTwitch((n) => n + 1);
+        spawnBurst(pos, 'hearts');
+        soundEngine.playVoiceClip(
+          'care_pet_head',
+          'Mrrr... senang sekali dielus Fiore!',
+          'Purr... so happy to be petted!',
+          language
+        );
+      }
+    },
+    [careAction, careBuddyId, clearCareIdleTrick, isNightMode, language, spawnBurst, triggerCareHappy, triggerFioreMood]
+  );
+
+  const handleStrokeCareBuddy = useCallback(
+    (pos: [number, number, number]) => {
+      if (isNightMode) return;
+      clearCareIdleTrick();
+      soundEngine.playPetPurr();
+      triggerCareHappy(1800);
+      setCareTailBoost((n) => n + 1);
+      spawnBurst(pos, 'hearts');
+      triggerFioreMood('happy', 1000);
+
+      if (careAction === 'bath') {
+        washOneMudSpot(pos);
+      }
+
+      careStrokeCountRef.current += 1;
+      if (careStrokeCountRef.current >= 4) {
+        careStrokeCountRef.current = 0;
+        awardCareHeart();
+      }
+    },
+    [awardCareHeart, careAction, clearCareIdleTrick, isNightMode, spawnBurst, triggerCareHappy, triggerFioreMood, washOneMudSpot]
+  );
+
+  const handlePopCareBathBubble = useCallback(
+    (pos: [number, number, number]) => {
+      if (isNightMode) return;
+      if (careTimerRef.current) window.clearTimeout(careTimerRef.current);
+      careTimerRef.current = window.setTimeout(() => {
+        clearBathCleanTimer();
+        setCareAction('idle');
+      }, 9000);
+
+      soundEngine.playBubblePop();
+      spawnBurst(pos, 'confetti', '#8FE3FF');
+      triggerCareHappy(1500);
+      washOneMudSpot(pos);
+    },
+    [clearBathCleanTimer, isNightMode, spawnBurst, triggerCareHappy, washOneMudSpot]
+  );
+
+  const handleTapCareRubberDuck = useCallback(
+    (pos: [number, number, number]) => {
+      if (isNightMode) return;
+      if (careTimerRef.current) window.clearTimeout(careTimerRef.current);
+      careTimerRef.current = window.setTimeout(() => setCareAction('idle'), 9000);
+
+      soundEngine.playRubberDuckSqueak();
+      spawnBurst(pos, 'stars', '#FFE066');
+      soundEngine.playVoiceClip(
+        'care_duck',
+        'Kwek kwek! Bebek karetnya ikut mandi!',
+        'Squeak squeak! Rubber ducky bath!',
+        language
+      );
+    },
     [isNightMode, language, spawnBurst]
   );
 
-  const handleTapCareBuddy = useCallback(() => {
-    if (isNightMode) return;
-    soundEngine.playPetPurr();
-    soundEngine.playCritterSound(careBuddyId);
-    spawnBurst([0.75, 1.05, 0.3], 'hearts');
-    triggerFioreMood('happy', 900);
-  }, [careBuddyId, isNightMode, spawnBurst, triggerFioreMood]);
+  const handleScrubCareToothbrush = useCallback(
+    (pos: [number, number, number]) => {
+      if (isNightMode) return;
+      if (careTimerRef.current) window.clearTimeout(careTimerRef.current);
+      careTimerRef.current = window.setTimeout(() => setCareAction('idle'), 9000);
+
+      soundEngine.playToothbrushScrub();
+      spawnBurst(pos, 'stars', '#4EE2C0');
+      triggerCareHappy(1500);
+
+      setCareBrushProgress((prev) => {
+        const next = Math.min(3, prev + 1);
+        if (prev < 3 && next === 3) {
+          soundEngine.playSparkleShine();
+          spawnBurst([0.75, 1.25, 0.45], 'stars', '#FFE66D');
+          soundEngine.playVoiceClip(
+            'care_brush_done',
+            'Cling! Giginya sudah putih bersih berkilau!',
+            'Sparkle! Teeth are shiny clean!',
+            language
+          );
+          awardCareHeart('brush');
+          if (careTimerRef.current) window.clearTimeout(careTimerRef.current);
+          careTimerRef.current = window.setTimeout(() => setCareAction('idle'), 2000);
+        }
+        return next;
+      });
+    },
+    [awardCareHeart, isNightMode, language, spawnBurst, triggerCareHappy]
+  );
+
+  const handleTapCareYarnBall = useCallback(
+    (pos: [number, number, number]) => {
+      if (isNightMode) return;
+      if (careTimerRef.current) window.clearTimeout(careTimerRef.current);
+      careTimerRef.current = window.setTimeout(() => setCareAction('idle'), 9000);
+
+      setCareYarnBounceSeq((n) => n + 1);
+      setCareTailBoost((n) => n + 1);
+      triggerCareHappy(1800);
+      soundEngine.playYarnBounce();
+      soundEngine.playCritterSound(careBuddyId);
+      spawnBurst(pos, 'confetti', '#FF6B9E');
+
+      careYarnTapsRef.current += 1;
+      if (careYarnTapsRef.current === 2 || (careYarnTapsRef.current === 1 && careNeed === 'play')) {
+        awardCareHeart('play');
+      }
+    },
+    [awardCareHeart, careBuddyId, careNeed, isNightMode, spawnBurst, triggerCareHappy]
+  );
+
+  const handleToggleCareSleepLamp = useCallback(
+    (pos: [number, number, number]) => {
+      if (isNightMode) return;
+      setCareSleepLampOn((prev) => {
+        const next = !prev;
+        if (next) soundEngine.playSoftWake();
+        else soundEngine.playUiPop();
+        spawnBurst(pos, 'stars', next ? '#FFE66D' : '#DCD0FF');
+        return next;
+      });
+    },
+    [isNightMode, spawnBurst]
+  );
+
+  const handleTapCareThoughtBubble = useCallback(
+    (need: CareNeedId) => {
+      if (isNightMode) return;
+      spawnBurst([1.3, 1.85, 0.35], 'stars', '#FFE66D');
+      if (careThoughtTappedRef.current === need) {
+        careThoughtTappedRef.current = null;
+        handleCareAction(need);
+        return;
+      }
+      careThoughtTappedRef.current = need;
+      const hintMap: Record<CareNeedId, [string, string, string]> = {
+        eat: ['care_need_eat', 'Perutnya lapar! Yuk kasih makan!', 'Tummy is hungry! Snack time!'],
+        bath: ['care_need_bath', 'Ayo mandi busa biar segar!', 'Time for a bubbly bath!'],
+        brush: ['care_need_brush', 'Yuk sikat gigi biar bersih!', 'Let us brush teeth clean!'],
+        play: ['care_need_play', 'Ayo main bola benang bareng!', 'Let us play with yarn!'],
+        sleep: ['care_need_sleep', 'Hoaam... waktunya bobok siang!', 'Yawn... sleepy nap time!'],
+      };
+      const [key, idTxt, enTxt] = hintMap[need];
+      soundEngine.playUiPop();
+      soundEngine.playVoiceClip(key, idTxt, enTxt, language);
+    },
+    [handleCareAction, isNightMode, language, spawnBurst]
+  );
 
   // Garden handlers
   const handleTapGardenItem = useCallback(
@@ -1708,6 +2357,11 @@ export function App() {
       if (nextMode === mode && !forceEnter) return;
       soundEngine.playUiPop();
       stopSongPlayback();
+      clearBathCleanTimer();
+      clearCareIdleTrick();
+      clearCareWetShake();
+      clearStoryAutoTimer();
+      storyModeActiveRef.current = nextMode === 'story';
       setShowHomeMap(false);
       setMode(nextMode);
       setCritterAction('idle');
@@ -1765,9 +2419,11 @@ export function App() {
         setAbcPickerOpen(false);
         speakAbcItem(ABC_ITEMS[abcIndex % ABC_ITEMS.length]);
       } else if (nextMode === 'story') {
-        speakStoryPage(activeStoryPage);
+        speakStoryPage(activeStoryPage, storyPageIndex, activeStoryBook.pages);
       } else if (nextMode === 'care') {
+        if (careTimerRef.current) window.clearTimeout(careTimerRef.current);
         setCareAction('idle');
+        setCareNeed((prev) => prev ?? 'eat');
         soundEngine.playVoiceClip(
           'care_intro',
           'Ayo kita rawat teman lucu bersama Fiore!',
@@ -1797,8 +2453,13 @@ export function App() {
     },
     [
       abcIndex,
+      activeStoryBook,
       activeStoryPage,
       animalIndex,
+      clearBathCleanTimer,
+      clearCareIdleTrick,
+      clearCareWetShake,
+      clearStoryAutoTimer,
       compareFilter,
       countMax,
       dinoIndex,
@@ -1814,6 +2475,7 @@ export function App() {
       speakStoryPage,
       speakVehicle,
       stopSongPlayback,
+      storyPageIndex,
       vehicleIndex,
     ]
   );
@@ -1821,6 +2483,8 @@ export function App() {
   const handleOpenHomeMap = useCallback(() => {
     soundEngine.playUiPop();
     stopSongPlayback();
+    clearStoryAutoTimer();
+    storyModeActiveRef.current = false;
     setShowHomeMap(true);
     soundEngine.playVoiceClip(
       'home_welcome',
@@ -1828,7 +2492,7 @@ export function App() {
       'Pick a play island you like, Fiore!',
       language
     );
-  }, [language, stopSongPlayback]);
+  }, [clearStoryAutoTimer, language, stopSongPlayback]);
 
   const handleReplayVoice = useCallback(() => {
     if (mode === 'animals' || mode === 'dinos') handleTapActiveCritter();
@@ -1864,7 +2528,7 @@ export function App() {
     } else if (mode === 'abc') {
       speakAbcItem(activeAbcItem);
     } else if (mode === 'story') {
-      speakStoryPage(activeStoryPage);
+      speakStoryPage(activeStoryPage, storyPageIndex, activeStoryBook.pages);
     } else if (mode === 'care') {
       const buddy = CARE_BUDDIES.find((b) => b.id === careBuddyId);
       soundEngine.playVoiceClip(
@@ -1900,6 +2564,7 @@ export function App() {
     }
   }, [
     activeAbcItem,
+    activeStoryBook,
     activeStoryPage,
     careBuddyId,
     colorChallenge,
@@ -1914,6 +2579,7 @@ export function App() {
     speakCountQuestion,
     speakFindPrompt,
     speakStoryPage,
+    storyPageIndex,
     targetColorItem,
     targetGardenId,
   ]);
@@ -2016,7 +2682,7 @@ export function App() {
     },
   });
 
-  const totalStars = findStars + countStars + shadowStars + compareStars + gardenStars;
+  const totalStars = findStars + countStars + shadowStars + compareStars + gardenStars + careStars;
 
   return (
     <main className={`app-shell ${isNightMode ? 'night-theme' : ''}`}>
@@ -2032,6 +2698,18 @@ export function App() {
         fioreMood={fioreMood}
         careBuddyId={careBuddyId}
         careAction={careAction}
+        careNeed={careNeed}
+        careAccessory={careAccessory}
+        careDirtyLevel={careDirtyLevel}
+        careBrushProgress={careBrushProgress}
+        careYarnBounceSeq={careYarnBounceSeq}
+        careSleepLampOn={careSleepLampOn}
+        careHappyReaction={careHappyReaction}
+        careTailBoost={careTailBoost}
+        careEarTwitch={careEarTwitch}
+        careCelebrating={careCelebrating}
+        careIdleTrick={careIdleTrick}
+        careWetShaking={careWetShaking}
         findChoices={findRound.choices}
         highlightedCritterId={highlightedCritterId}
         shadowChoices={shadowRound.choices}
@@ -2059,7 +2737,14 @@ export function App() {
         onTapActiveCritter={handleTapActiveCritter}
         onTapVehicle={handleHonkVehicle}
         onChangeTrafficLight={handleChangeTrafficLight}
-        onTapCareBuddy={handleTapCareBuddy}
+        onTapCareBuddyZone={handleTapCareBuddyZone}
+        onStrokeCareBuddy={handleStrokeCareBuddy}
+        onPopCareBathBubble={handlePopCareBathBubble}
+        onTapCareRubberDuck={handleTapCareRubberDuck}
+        onScrubCareToothbrush={handleScrubCareToothbrush}
+        onTapCareYarnBall={handleTapCareYarnBall}
+        onToggleCareSleepLamp={handleToggleCareSleepLamp}
+        onTapCareThoughtBubble={handleTapCareThoughtBubble}
         onTapShadowChoice={handleTapShadowChoice}
         onTapCompareChoice={handleTapCompareChoice}
         onTapAbcLetter={handleTapAbcLetter}
@@ -2119,8 +2804,12 @@ export function App() {
         storyPage={activeStoryPage}
         storyPageIndex={storyPageIndex}
         storyTotalPages={activeStoryBook.pages.length}
+        storyAutoPlay={storyAutoPlay}
         careBuddyId={careBuddyId}
         careAction={careAction}
+        careHearts={careHearts}
+        careNeed={careNeed}
+        careAccessory={careAccessory}
         gardenBasketCount={gardenBasket.length}
         gardenChallenge={gardenChallenge}
         targetGardenId={targetGardenId}
@@ -2164,8 +2853,10 @@ export function App() {
         onSelectAbcIndex={handleSelectAbcIndex}
         onRandomAbc={handleRandomAbc}
         onSelectStory={handleSelectStory}
+        onToggleStoryAutoPlay={handleToggleStoryAutoPlay}
         onCareAction={handleCareAction}
         onSelectCareBuddy={handleSelectCareBuddy}
+        onCycleCareAccessory={handleCycleCareAccessory}
         onToggleGardenChallenge={handleToggleGardenChallenge}
         onHarvestAllGarden={handleHarvestAllGarden}
         onClearGardenBasket={handleClearGardenBasket}

@@ -134,6 +134,14 @@ button {
     max(10px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
 }
 
+.hud-top-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+  pointer-events: none;
+}
+
 .hud-top {
   display: flex;
   align-items: center;
@@ -491,8 +499,168 @@ button {
   box-shadow: 0 5px 0 #3c5ab8, 0 8px 16px rgba(77, 150, 255, 0.28);
 }
 
+.play-btn {
+  background: linear-gradient(180deg, #ff7ab2 0%, #e64980 100%);
+  box-shadow: 0 5px 0 #a92658, 0 8px 16px rgba(230, 73, 128, 0.28);
+}
+
+.dress-btn {
+  background: linear-gradient(180deg, #ffd166 0%, #f59f00 100%);
+  box-shadow: 0 5px 0 #b86f00, 0 8px 16px rgba(245, 159, 0, 0.28);
+}
+
 .toy-action-btn.active-ring {
   outline: 3px solid #ffe066;
+}
+
+.toy-action-btn.need-hint {
+  animation: careNeedPulse 1.35s ease-in-out infinite;
+}
+
+@keyframes careNeedPulse {
+  0%,
+  100% {
+    transform: translateY(0) scale(1);
+    box-shadow: 0 5px 0 rgba(47, 40, 71, 0.26), 0 0 0 0 rgba(255, 224, 102, 0.75);
+  }
+  50% {
+    transform: translateY(-2px) scale(1.05);
+    box-shadow: 0 7px 0 rgba(47, 40, 71, 0.26), 0 0 0 6px rgba(255, 224, 102, 0.35);
+  }
+}
+
+.care-hearts-pill {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 11px;
+  border-radius: 999px;
+  background: rgba(255, 253, 248, 0.92);
+  border: 2.5px solid #ffffff;
+  box-shadow: var(--shadow-toy);
+}
+
+.care-heart-icon {
+  transition: transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.care-heart-icon.filled {
+  transform: scale(1.14);
+}
+
+.care-buddy-pills {
+  gap: 6px;
+  padding: 4px 6px;
+}
+
+.care-buddy-icon-btn {
+  width: 42px;
+  height: 42px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.92);
+  border: 2.5px solid transparent;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 3px 0 rgba(47, 40, 71, 0.14);
+  transition: transform 0.16s cubic-bezier(0.34, 1.56, 0.64, 1), border-color 0.15s ease;
+}
+
+.care-buddy-icon-btn:active {
+  transform: scale(0.94);
+}
+
+.care-buddy-icon-btn.active {
+  background: #fff6d6;
+  border-color: #ff924c;
+  transform: scale(1.08);
+  box-shadow: 0 4px 0 rgba(233, 119, 24, 0.35);
+}
+
+.story-book-pills {
+  gap: 6px;
+  padding: 4px 6px;
+}
+
+.story-book-icon-btn {
+  width: 42px;
+  height: 42px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.92);
+  border: 2.5px solid transparent;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 3px 0 rgba(47, 40, 71, 0.14);
+  transition: transform 0.16s cubic-bezier(0.34, 1.56, 0.64, 1), border-color 0.15s ease;
+}
+
+.story-book-icon-btn:active {
+  transform: scale(0.94);
+}
+
+.story-book-icon-btn.active {
+  background: #eef2ff;
+  border-color: #5e60ce;
+  transform: scale(1.08);
+  box-shadow: 0 4px 0 rgba(94, 96, 206, 0.35);
+}
+
+.story-progress-dots {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 11px;
+  border-radius: 999px;
+  background: rgba(255, 253, 248, 0.92);
+  border: 2.5px solid #ffffff;
+  box-shadow: var(--shadow-toy);
+}
+
+.story-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #dcd3ec;
+  transition: transform 0.2s ease, background 0.2s ease;
+}
+
+.story-dot.done {
+  background: #ffd166;
+}
+
+.story-dot.current {
+  background: #5e60ce;
+  transform: scale(1.32);
+}
+
+.story-moon-dot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #9b8ec4;
+  transition: transform 0.25s ease, color 0.25s ease;
+}
+
+.story-moon-dot.current {
+  color: #f59f00;
+  transform: scale(1.22);
+}
+
+.care-actions {
+  gap: 12px;
+  padding: 8px 14px;
+}
+
+.care-actions .care-icon-btn {
+  width: 60px;
+  height: 60px;
+  min-height: 60px;
+  padding: 0;
+  border-radius: 20px;
+  justify-content: center;
 }
 
 .traffic-light-pill {
@@ -775,19 +943,21 @@ button {
 .story-caption-pill {
   pointer-events: auto;
   align-self: center;
-  max-width: min(680px, 92vw);
-  padding: 8px 18px;
-  border-radius: 22px;
-  background: rgba(255, 253, 248, 0.94);
-  border: 3px solid #ffffff;
+  max-width: min(760px, 92vw);
+  padding: 6px 16px;
+  border-radius: 18px;
+  background: rgba(255, 253, 248, 0.88);
+  backdrop-filter: blur(8px);
+  border: 2.5px solid rgba(255, 255, 255, 0.95);
   color: var(--ink);
-  font-size: clamp(0.95rem, 2.2vw, 1.15rem);
+  font-size: clamp(0.82rem, 1.55vw, 0.98rem);
+  line-height: 1.32;
   font-weight: 700;
   display: inline-flex;
   align-items: center;
-  gap: 9px;
+  gap: 8px;
   text-align: center;
-  box-shadow: var(--shadow-toy);
+  box-shadow: 0 4px 12px rgba(47, 40, 71, 0.14);
 }
 
 .abc-grid-popover {
@@ -1029,6 +1199,10 @@ button {
     padding: 6px max(10px, env(safe-area-inset-right)) 6px max(10px, env(safe-area-inset-left));
   }
 
+  .hud-top-stack {
+    gap: 4px;
+  }
+
   .name-pill {
     min-height: 36px;
     padding: 4px 12px 4px 9px;
@@ -1091,6 +1265,61 @@ button {
     border-width: 2px;
   }
 
+  .care-actions {
+    gap: 7px;
+    padding: 5px 9px;
+  }
+
+  .care-actions .care-icon-btn {
+    width: 48px;
+    height: 48px;
+    min-height: 48px;
+    padding: 0;
+    border-radius: 16px;
+  }
+
+  .care-actions .care-icon-btn svg {
+    width: 24px;
+    height: 24px;
+  }
+
+  .care-hearts-pill {
+    padding: 4px 8px;
+    gap: 3px;
+  }
+
+  .care-buddy-icon-btn {
+    width: 36px;
+    height: 36px;
+    border-radius: 12px;
+  }
+
+  .care-buddy-icon-btn svg {
+    width: 24px;
+    height: 24px;
+  }
+
+  .story-book-icon-btn {
+    width: 36px;
+    height: 36px;
+    border-radius: 12px;
+  }
+
+  .story-book-icon-btn svg {
+    width: 24px;
+    height: 24px;
+  }
+
+  .story-progress-dots {
+    padding: 4px 8px;
+    gap: 4px;
+  }
+
+  .story-dot {
+    width: 7px;
+    height: 7px;
+  }
+
   .tl-btn {
     width: 21px;
     height: 21px;
@@ -1146,9 +1375,11 @@ button {
   }
 
   .story-caption-pill {
-    padding: 5px 12px;
-    font-size: 0.86rem;
+    padding: 4px 12px;
+    font-size: 0.78rem;
+    line-height: 1.24;
     border-width: 2px;
+    max-width: min(720px, 94vw);
   }
 
   .abc-letter-chip {
